@@ -23,7 +23,53 @@ export function loadNetwork(json) {
   const places = json.places.map(p => ({ ...p, ref: `p:${p.id}` }));
   const placeById = new Map(places.map(p => [p.id, p]));
   const areas = places.filter(p => p.kind === 'area');
-  return { meta: json.meta, services: json.services, stops, patterns, stopPats, walks, stopById, places, placeById, areas, fares: json.fares };
+  const services = [...json.services];
+  const estimated = fillMissingDays(patterns, services);
+  return { meta: json.meta, services, stops, patterns, stopPats, walks, stopById, places, placeById, areas, fares: json.fares, estimated };
+}
+
+// The source timetable has no Sunday metro trips at all, but Chennai Metro runs every day. When a
+// whole mode has no service on a day, borrow the nearest day's timetable for that mode only and
+// remember it, so replies can say the times are estimated. Returns { metro: [6] } style.
+function fillMissingDays(patterns, services) {
+  const estimated = {};
+  const svcOf = (p, k) => (p.svc ? p.svc[k] : p.svc0);
+  for (const mode of ['metro', 'train', 'bus']) {
+    const mine = patterns.filter(p => p.mode === mode);
+    if (!mine.length) continue;
+    const runsOn = d => mine.some(p => p.t.some((_, k) => (services[svcOf(p, k)] >> d) & 1));
+    const missing = [0, 1, 2, 3, 4, 5, 6].filter(d => !runsOn(d));
+    if (!missing.length || missing.length === 7) continue;
+    const remap = new Map();
+    const widen = s => {
+      if (remap.has(s)) return remap.get(s);
+      let mask = services[s];
+      for (const d of missing) {
+        // Sunday borrows Saturday; any other day borrows the closest day that runs.
+        const from = [d === 6 ? 5 : d - 1, d + 1, d - 2, d + 2].find(x => x >= 0 && x <= 6 && !missing.includes(x));
+        if (from != null && (mask >> from) & 1) mask |= 1 << d;
+      }
+      let idx = services.indexOf(mask);
+      if (idx < 0) { idx = services.length; services.push(mask); }
+      remap.set(s, idx);
+      return idx;
+    };
+    for (const p of mine) {
+      if (p.svc) p.svc = p.svc.map(widen); else p.svc0 = widen(p.svc0);
+    }
+    estimated[mode] = missing;
+  }
+  return estimated;
+}
+export const isEstimated = (net, mode, weekday) => Boolean(net.estimated?.[mode]?.includes(((weekday % 7) + 7) % 7));
+
+// A place with no stop of the asked-for mode ("metro to T. Nagar") also gets that mode's stations
+// within walking distance, so the answer can be a metro ride plus a short walk.
+export function withModeStops(net, place, mode, maxKm = 1.6) {
+  if (!place || !mode || mode === 'bus' || place.stops.some(x => net.stops[x.g].mode === mode)) return place;
+  const extra = net.stops.filter(s => s.mode === mode && km(s, place) <= maxKm)
+    .map(s => ({ g: s.i, walk: Math.max(1, Math.round(km(s, place) * 1.3 / 4.5 * 60)) }));
+  return extra.length ? { ...place, stops: [...place.stops, ...extra] } : place;
 }
 
 // ---------- places ----------
@@ -186,7 +232,7 @@ export function nearestOnRoute(net, from, label) {
 
 // Trip planner: RAPTOR over route patterns, up to `maxRides` vehicles, with short walks between
 // stops. Prefers fewer changes unless a change saves real time.
-export function planTrip(net, from, to, T, weekday, { maxRides = 3, horizon = 300, changeCost = 8 } = {}) {
+export function planTrip(net, from, to, T, weekday, { maxRides = 3, horizon = 300, changeCost = 8, mode = null } = {}) {
   const n = net.stops.length;
   const destWalk = new Map(to.stops.map(x => [x.g, x.walk]));
   const best = new Float64Array(n).fill(INF);
@@ -207,7 +253,11 @@ export function planTrip(net, from, to, T, weekday, { maxRides = 3, horizon = 30
     const queue = new Map();
     for (const g of marked) {
       const sp = net.stopPats[g];
-      for (let q = 0; q < sp.length; q += 2) { const pi = sp[q], i = sp[q + 1]; if (!queue.has(pi) || i < queue.get(pi)) queue.set(pi, i); }
+      for (let q = 0; q < sp.length; q += 2) {
+        const pi = sp[q], i = sp[q + 1];
+        if (mode && net.patterns[pi].mode !== mode) continue; // "metro to X": metro rides only
+        if (!queue.has(pi) || i < queue.get(pi)) queue.set(pi, i);
+      }
     }
     const reached = new Set();
     for (const [pi, i0] of queue) {

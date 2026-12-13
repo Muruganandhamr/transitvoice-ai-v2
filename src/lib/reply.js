@@ -26,6 +26,15 @@ const taPlace = place => place.ta || place.name;
 
 export const POPULAR = ['T. Nagar', 'Guindy', 'Tambaram', 'Koyambedu', 'Chennai Central', 'Velachery', 'Anna Nagar', 'Adyar'];
 
+// "in about 9 minutes" for now, "at 6:05 pm" when the person asked about a later time.
+const whenText = (dep, now, opt) => (opt?.when ? `at ${clock(dep)}` : `in about ${mins(dep - now)}`);
+const capFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
+const lead = opt => (opt?.when ? `${capFirst(opt.when.label)}, ` : '');
+const lowerThe = v => v.replace(/^The /, 'the ').replace(/^Bus /, 'bus ');
+const DAY_NAME = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const estNote = (opt, mode) => (opt?.estimated?.(mode)
+  ? `Estimated ${DAY_NAME[opt.weekday] || ''} times`.replace('  ', ' ') : null);
+
 // Cards show official names (the screen cuts long ones with "…"); speech uses the short names.
 const onScreen = B => B.fullName || B.name;
 const option = (net, o, now) => ({ mode: o.p.mode, id: o.p.label, wait: o.dep - now, ride: o.arr - o.dep, from: stopFull(net, o.from) });
@@ -84,19 +93,22 @@ export const R = {
   }),
 
   // Next direct ride. `asked` is the mode the person asked for; if we answer with another mode, say so.
-  next(net, best, others, A, B, now, asked) {
+  next(net, best, others, A, B, now, asked, opt = {}) {
     const p = best.p;
     const switched = asked && asked !== p.mode;
     const at = stopLabel(net, best.from);
     const where = best.walk ? `${at}, a ${best.walk} minute walk,` : at;
     const sameStop = A.kind === 'stop' && A.name === at;
-    const v = vehicle(net, p, B.name);
+    const v0 = vehicle(net, p, B.name);
+    const v = opt.when ? lowerThe(v0) : v0;
+    // Times come from the timetable, not live tracking: say so once, in the first sentence.
+    const by = opt.when ? '' : ', by the timetable';
     const first = sameStop
-      ? `${v} to ${B.name} arrives in ${mins(best.dep - now)}.`
-      : `${v} to ${B.name} leaves ${where} in ${mins(best.dep - now)}.`;
+      ? `${lead(opt)}${v} to ${B.name} arrives ${whenText(best.dep, now, opt)}${by}.`
+      : `${lead(opt)}${v} to ${B.name} leaves ${where} ${whenText(best.dep, now, opt)}${by}.`;
     const speech = switched
-      ? `No direct ${MODE_WORD[asked]} right now. ${first}`
-      : `${first}${best.next != null ? ` The next one is in ${mins(best.next - now)}.` : ''}`;
+      ? `No direct ${MODE_WORD[asked]} ${opt.when ? opt.when.label : 'right now'}. ${first}`
+      : `${first}${best.next != null ? ` The next one is ${opt.when ? `at ${clock(best.next)}` : `in ${mins(best.next - now)}`}.` : ''}`;
     const fare = p.mode === 'metro' ? metroFare(net, best.from, best.to) : null;
     return {
       speech,
@@ -106,12 +118,44 @@ export const R = {
         kind: 'next', mode: p.mode, id: p.label, wait: best.dep - now, next: best.next != null ? best.next - now : null,
         ride: best.arr - best.dep, to: onScreen(B), from: stopFull(net, best.from), walk: best.walk, towards: headsign(net, p, true), fare,
         platform: p.p?.[best.i] || null, switched: switched ? asked : null,
-        options: others.slice(0, 2).map(o => option(net, o, now))
+        at: opt.when ? clock(best.dep) : null, whenLabel: opt.when?.label ?? null, nextAt: opt.when && best.next != null ? clock(best.next) : null,
+        note: estNote(opt, p.mode),
+        options: others.slice(0, 2).map(o => ({ ...option(net, o, now), at: opt.when ? clock(o.dep) : null }))
       }
     };
   },
 
-  plan(net, trip, B, now, asked) {
+  // "Cheapest way to X". Metro fares are known; bus and train fares are not, so the pick is by kind of ride.
+  cheapest(net, best, others, A, B, now, opt = {}) {
+    const base = R.next(net, best, others, A, B, now, null, opt);
+    const fare = best.p.mode === 'metro' ? metroFare(net, best.from, best.to) : null;
+    const firstSentence = base.speech.split(/(?<=\.)\s/)[0];
+    const s1 = fare
+      ? `The cheapest direct way is the metro, about ₹${fare}.`
+      : `The ${MODE_WORD[best.p.mode]} is usually the cheapest way to ${B.name}.`;
+    return {
+      ...base,
+      speech: `${s1} ${firstSentence}`,
+      ta: `${taPlace(B)} செல்ல குறைந்த செலவு: ${best.p.label} ${taMode(best.p.mode)}. ${base.ta}`,
+      card: { ...base.card, pref: 'cheapest',
+        note: [fare ? 'Cheapest' : 'Usually cheapest', base.card.note].filter(Boolean).join(' · ') }
+    };
+  },
+
+  // Asked about a place outside the network ("bus to Bangalore").
+  outside: city => ({
+    speech: `I only cover Chennai. For ${city}, use an intercity bus or train app.`,
+    ta: `நான் சென்னைக்குள் மட்டுமே உதவ முடியும். ${city} பயணத்துக்கு வெளியூர் பேருந்து அல்லது ரயில் முன்பதிவு செயலியைப் பாருங்கள்.`,
+    scope: 'outside'
+  }),
+  // Not a travel question at all ("what's the weather").
+  offTopic: () => ({
+    speech: 'I only help with buses, trains and metro in Chennai.',
+    ta: 'சென்னை பேருந்து, ரயில், மெட்ரோ பற்றி மட்டுமே உதவ முடியும்.',
+    chips: POPULAR, ask: 'destination', scope: 'offTopic'
+  }),
+
+  plan(net, trip, B, now, asked, opt = {}) {
     const rides = trip.legs.filter(l => l.mode !== 'walk');
     const endAt = (l, n) => {
       const stop = stopLabel(net, l.to);
@@ -121,19 +165,22 @@ export const R = {
     const parts = rides.map((l, n) => (n === 0
       ? `Take ${shortVehicle(net, l.p)} from ${stopLabel(net, l.from)} to ${endAt(l, n)}`
       : `then ${shortVehicle(net, l.p)} to ${endAt(l, n)}`));
-    const lead = asked && !rides.some(l => l.mode === asked) ? `No direct ${MODE_WORD[asked]} right now. ` : '';
+    const note = asked && !rides.some(l => l.mode === asked) ? `No ${MODE_WORD[asked]} on this trip ${opt.when ? opt.when.label : 'right now'}. `
+      : asked && rides.length > 1 && rides.every(l => l.mode === asked) ? `No direct ${MODE_WORD[asked]}, but you can change once. ` : '';
     // By ear, two steps is the limit. Longer plans: say the first step, the rest is on screen.
     const full = `${parts.join(', ')}.`;
     const more = rides.length - 1;
     const said = rides.length <= 2 && full.length <= 150 ? full
       : `${parts[0]}. Then ${more} more ${more === 1 ? 'step' : 'steps'}, shown on screen.`;
-    const speech = `${lead}${said} It leaves in ${mins(trip.dep - now)}.`;
+    const speech = `${note}${opt.when ? `${capFirst(opt.when.label)}: ` : ''}${said} It leaves ${opt.when ? `at ${clock(trip.dep)}` : `in about ${mins(trip.dep - now)}, by the timetable`}.`;
     const fare = rides.every(l => l.mode === 'metro') ? rides.reduce((s, l) => s + (metroFare(net, l.from, l.to) || 0), 0) || null : null;
     return {
       speech,
       ta: `${rides.map(l => `${l.label} ${taMode(l.mode)}`).join(', பிறகு ')} மூலம் ${taPlace(B)} செல்லுங்கள். ${roundMin(trip.dep - now)} நிமிடத்தில் புறப்படும்.`,
       card: {
         kind: 'plan', total: trip.arr - now, wait: trip.dep - now, to: onScreen(B), fare, changes: rides.length - 1,
+        at: opt.when ? clock(trip.dep) : null, whenLabel: opt.when?.label ?? null,
+        note: [note ? `No direct ${MODE_WORD[asked]}` : null, ...new Set(rides.map(l => estNote(opt, l.mode)))].filter(Boolean).join(' · ') || null,
         legs: trip.legs.map(l => (l.mode === 'walk'
           ? { mode: 'walk', minutes: l.minutes, to: stopFull(net, l.to) }
           : { mode: l.mode, id: l.label, from: stopFull(net, l.from), to: stopFull(net, l.to), at: clock(l.dep), platform: l.p.p?.[l.i] || null }))
@@ -229,7 +276,7 @@ export const R = {
   },
 
   // Nothing running now: say when the last one went and when the first one comes.
-  night(net, last, first, B, now, asked) {
+  night(net, last, first, B, now, asked, opt = {}) {
     const kind = MODE_PLURAL[asked] || 'buses or trains';
     const s1 = `No more ${kind} to ${B.name} tonight.`;
     const s2 = first

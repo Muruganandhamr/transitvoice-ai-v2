@@ -11,6 +11,7 @@ import { loadPrefs, savePrefs, loadRecents, addRecent } from './lib/store.js';
 import RouteBoard, { ModeTag } from './components/RouteBoard.jsx';
 import { SettingsSheet, StopSheet, TypeSheet } from './components/Sheets.jsx';
 import Presenter from './components/Presenter.jsx';
+import Icon from './components/Icon.jsx';
 
 // Demo helpers: ?time=08:30 pretends it is 8:30 am, ?near=adyar sets where you are (an area or
 // stop id), ?demo=1 makes reminders fire fast, ?present=1 opens the "How it understood you" panel.
@@ -68,6 +69,24 @@ export default function App() {
   return <Main net={net} />;
 }
 
+// "Looking for: Metro · Chennai Central → Guindy · this evening · cheapest". Shows the whole question
+// as the app understood it, so a misheard word is caught before anyone walks to the wrong stop.
+function Understood({ u, heard, onEdit }) {
+  const parts = [u.mode, u.when, u.pref].filter(Boolean);
+  const said = [u.from || 'where you are', 'to', u.to || 'any direction', ...parts].join(' ');
+  return (
+    <button className="understood" onClick={onEdit} aria-label={`Looking for ${said}.${heard ? ` You said ${heard}.` : ''} Tap to edit`}>
+      <span className="u-trip">
+        {u.from ? u.from : <span className="u-missing">From?</span>}
+        <span aria-hidden="true"> → </span>
+        <b>{u.to || 'any direction'}</b>
+      </span>
+      {parts.map(x => <span key={x} className="u-tag">{x}</span>)}
+      <span className="heard-fix"><Icon name="edit" />Edit</span>
+    </button>
+  );
+}
+
 function Loading({ failed }) {
   return (
     <div className="shell"><main className="app"><div className="stage">
@@ -85,7 +104,9 @@ function Main({ net }) {
   const ctx = () => ({ net, index: net.index, nowMin: nowMinutes(), weekday: today() });
   const [prefs, setPrefs] = useState(() => {
     const p = loadPrefs();
-    return { ...p, origin: toRef(net, params.get('near')) || toRef(net, p.origin) };
+    // A starting point picked in the "From" sheet is remembered; one only heard in a question is
+    // shown for this visit but not reused next time (you are probably somewhere else by then).
+    return { ...p, origin: toRef(net, params.get('near')) || (p.originFromTalk ? null : toRef(net, p.origin)), originFromTalk: false };
   });
   const [demo, setDemo] = useState(demoTime ? clock(demoTime[0] * 60 + demoTime[1]) : null);
   const dialog = useRef(initialState(prefs.origin));
@@ -93,7 +114,11 @@ function Main({ net }) {
   const [phase, setPhase] = useState('idle'); // idle | listening | thinking | speaking
   const [partial, setPartial] = useState('');
   const [heard, setHeard] = useState(null); // { text, source }
-  const [view, setView] = useState({ card: null, speech: '', ta: '', error: canSpeak ? '' : R.unsupported().error, chips: null, choices: null, reminder: null, receivedAt: 0 });
+  const [view, setView] = useState({ card: null, speech: '', ta: '', error: canSpeak ? '' : R.unsupported().error, chips: null, choices: null, reminder: null, receivedAt: 0, ask: null, understood: null, seq: 0 });
+  const [micBlocked, setMicBlocked] = useState(false);
+  const answerRef = useRef(null);
+  const questionRef = useRef(null);
+  const reminderRef = useRef(null);
   const [now, setNow] = useState(nowMinutes());
   const [reminder, setReminder] = useState(null); // { id, mode, stopsAway, at, fired }
   const [recents, setRecents] = useState(loadRecents);
@@ -107,6 +132,23 @@ function Main({ net }) {
   useEffect(() => { savePrefs(prefs); }, [prefs]);
   useEffect(() => { dialog.current = { ...dialog.current, slots: { ...dialog.current.slots, origin: prefs.origin } }; }, [prefs.origin]);
   useEffect(() => { warmVoices(() => setTamilVoice(hasVoice('ta-IN'))); }, []);
+  // If the person allows the microphone later, the mic works again without a reload.
+  useEffect(() => {
+    let status = null;
+    navigator.permissions?.query({ name: 'microphone' }).then(st => {
+      status = st;
+      const sync = () => setMicBlocked(st.state === 'denied');
+      sync(); st.onchange = sync;
+    }).catch(() => {});
+    return () => { if (status) status.onchange = null; };
+  }, []);
+  // A new answer moves focus to it, so keyboard and screen-reader users land on what changed
+  // (and hear it once). Not while a sheet is open: the person is still typing there.
+  useEffect(() => {
+    if (!view.seq || sheet) return;
+    const el = view.card ? answerRef.current : questionRef.current;
+    el?.focus({ preventScroll: false });
+  }, [view.seq]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = setInterval(() => setNow(nowMinutes()), 5000); return () => clearInterval(t); }, []);
   useEffect(() => () => { stopListening(); stopSpeaking(); clearTimeout(reminderTimer.current); }, []);
   useEffect(() => {
@@ -128,18 +170,29 @@ function Main({ net }) {
     reminderTimer.current = setTimeout(() => {
       setReminder(x => x && { ...x, fired: true });
       tone('alert'); buzz([300, 150, 300]);
-      speak(r.stopsAway ? `${r.mode === 'bus' ? 'Bus' : ''} ${r.id} is about ${r.stopsAway} stops away. Get ready.`
-        : `${r.mode === 'bus' ? 'Bus' : ''} ${r.id} leaves in about 2 minutes. Get ready.`, { rate });
+      const msg = r.stopsAway ? `${r.mode === 'bus' ? 'Bus' : ''} ${r.id} is about ${r.stopsAway} stops away. Get ready.`
+        : `${r.mode === 'bus' ? 'Bus' : ''} ${r.id} leaves in about 2 minutes. Get ready.`;
+      speak(msg, { rate });
+      // If the page is in the background and notifications are allowed, show one too.
+      try { if (document.hidden && window.Notification?.permission === 'granted') new Notification('TransitVoice', { body: msg.trim() }); } catch { /* ignore */ }
     }, Math.max(0, at - Date.now()));
+    setTimeout(() => reminderRef.current?.focus(), 0);
   }, [rate]);
 
   const show = useCallback((reply, meta) => {
     if (reply.speech) last.current = { speech: reply.speech, ta: reply.ta, reply };
+    const keepsCard = !reply.scope && !(reply.error || reply.listen ? reply.ask || reply.choices : false);
     setView(v => ({
-      card: reply.card ?? (reply.error || reply.listen ? (reply.ask || reply.choices ? null : v.card) : v.card),
+      card: reply.card ?? (keepsCard ? v.card : null),
       speech: reply.speech, ta: reply.ta || '', error: reply.error || '',
-      chips: reply.chips || null, choices: reply.choices || null, receivedAt: nowMinutes()
+      chips: reply.chips || null, choices: reply.choices || null, receivedAt: nowMinutes(),
+      ask: reply.ask || null,
+      understood: reply.understood ?? (reply.card === undefined && keepsCard && !reply.ask ? v.understood : null),
+      seq: v.seq + 1
     }));
+    // The starting point the conversation settled on is shown (and kept) in the "From" pill.
+    const so = dialog.current.slots.origin;
+    if (typeof so === 'string') setPrefs(p => (p.origin === so ? p : { ...p, origin: so, originFromTalk: true }));
     if (reply.card?.kind === 'next' || reply.card?.kind === 'plan') {
       const s = dialog.current.slots;
       if (typeof s.origin === 'string' && typeof s.destination === 'string')
@@ -185,6 +238,7 @@ function Main({ net }) {
       onSilence: () => { setPartial(''); const out = onSilence(dialog.current); dialog.current = out.state; show(out.reply); },
       onError: err => {
         setPhase('idle'); setPartial('');
+        if (err === 'not-allowed' || err === 'service-not-allowed') setMicBlocked(true);
         setView(v => ({
           ...v, chips: POPULAR,
           error: err === 'not-allowed' || err === 'service-not-allowed'
@@ -199,19 +253,24 @@ function Main({ net }) {
 
   const micTap = () => {
     if (phase === 'listening') { stopListening(); setPhase('idle'); setPartial(''); return; }
+    if (micBlocked && phase !== 'speaking') { setSheet('type'); return; }
     startListening();
   };
+  const micLabel = phase === 'listening' ? 'Stop listening' : phase === 'speaking' ? 'Stop speaking and ask again'
+    : micBlocked ? 'Microphone blocked. Type your question instead' : 'Tap and ask your question';
+  const micHint = phase === 'listening' ? 'Tap to stop' : phase === 'speaking' ? 'Tap to interrupt'
+    : micBlocked ? 'Mic blocked · tap to type' : 'Tap to speak';
 
   const startOver = () => {
     stopListening(); stopSpeaking();
     dialog.current = initialState(prefs.origin);
     last.current = { speech: '', ta: '' };
     setHeard(null); setPartial(''); setTrace(null); setPhase('idle');
-    setView({ card: null, speech: '', ta: '', error: '', chips: null, choices: null, receivedAt: 0 });
+    setView(v => ({ card: null, speech: '', ta: '', error: '', chips: null, choices: null, receivedAt: 0, ask: null, understood: null, seq: v.seq }));
   };
   const again = () => { if (last.current.speech) { setPhase('speaking'); say(last.current, () => setPhase('idle')); } };
 
-  const pickOrigin = ref => { setPrefs(p => ({ ...p, origin: ref })); setSheet(null); };
+  const pickOrigin = ref => { setPrefs(p => ({ ...p, origin: ref, originFromTalk: false })); setSheet(null); };
   const useDemoTime = () => { demoTime = [8, 30]; setDemo(clock(510)); setNow(nowMinutes()); startOver(); };
   const locate = () => {
     if (!navigator.geolocation) return;
@@ -242,12 +301,12 @@ function Main({ net }) {
       <main className="app">
         <header className="top">
           <button className="origin-pill" onClick={() => setSheet('stop')} aria-label={`Starting from: ${prefs.origin ? refName(net, prefs.origin) : 'not set'}. Change`}>
-            <span className={`dot ${prefs.origin ? 'set' : ''}`} aria-hidden="true" />
+            <Icon name="place" />
             <span className="clip">{prefs.origin ? <>From <b>{refName(net, prefs.origin)}</b></> : 'Set where you are'}</span>
-            <svg className="chev" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 10l5 5 5-5z"/></svg>
+            <Icon name="drop" className="chev" />
           </button>
           <button className="icon-btn" onClick={() => setSheet('settings')} aria-label="Settings">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 7h10.2a3 3 0 0 1 5.6 0H21v2h-2.2a3 3 0 0 1-5.6 0H3V7zm13 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM3 15h2.2a3 3 0 0 1 5.6 0H21v2H10.8a3 3 0 0 1-5.6 0H3v-2zm5 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg>
+            <Icon name="tune" />
           </button>
         </header>
 
@@ -259,9 +318,9 @@ function Main({ net }) {
         )}
         {reminder && (
           <div className={`reminder ${reminder.fired ? 'fired' : ''}`} role={reminder.fired ? 'alert' : 'status'}>
-            <p>{reminder.fired
+            <p ref={reminderRef} tabIndex={-1}>{reminder.fired
               ? <><b>{reminder.id} {reminder.stopsAway ? `is about ${reminder.stopsAway} stops away` : 'leaves in about 2 min'}.</b> Get ready.</>
-              : <>Reminder set for <b>{reminder.id}</b>, in about {remindLeft} min</>}</p>
+              : <>I'll beep when <b>{reminder.id}</b> {reminder.stopsAway ? `is about ${reminder.stopsAway} stops away` : 'is about to leave'}, in about {Math.max(1, remindLeft)} min. <span className="dim">Keep this page open{window.Notification?.permission === 'granted' ? '' : ' (no phone notification)'}.</span></>}</p>
             <button onClick={cancelReminder}>{reminder.fired ? 'Done' : 'Cancel'}</button>
           </div>
         )}
@@ -290,7 +349,8 @@ function Main({ net }) {
 
           {hasAnswer && (
             <section className="convo">
-              {heard && phase !== 'listening' && (
+              {/* One line, not two: once the question is understood, the readback replaces "You said". */}
+              {heard && phase !== 'listening' && !view.understood && (
                 <button className="heard" onClick={() => setSheet('type')} aria-label={`You said ${heard.text}. Tap to edit`}>
                   <span className="heard-label">You said</span>
                   <span className="heard-text">“{heard.text}”</span>
@@ -298,8 +358,10 @@ function Main({ net }) {
                 </button>
               )}
 
+              {view.understood && phase !== 'listening' && <Understood u={view.understood} heard={heard?.text} onEdit={() => setSheet('type')} />}
+
               {!card && view.speech && (
-                <p className="question">{view.speech}{caption && <span className="ta block">{caption}</span>}</p>
+                <p className="question" ref={questionRef} tabIndex={-1}>{view.speech}{caption && <span className="ta block" lang="ta">{caption}</span>}</p>
               )}
 
               {view.choices && (
@@ -308,19 +370,22 @@ function Main({ net }) {
                 </div>
               )}
 
-              <RouteBoard card={card} elapsed={elapsed} tamil={prefs.tamil} caption={card && card.kind !== 'help' ? caption : ''} onReplay={again} />
+              <RouteBoard ref={answerRef} card={card} elapsed={elapsed} tamil={prefs.tamil} caption={card && card.kind !== 'help' ? caption : ''} onReplay={again} />
 
               {rideCard && (
                 <>
-                  <p className="sched">Scheduled time, not live</p>
                   <div className="actions">
                     {(card.kind === 'next' || card.kind === 'platform') && !reminder && (
-                      <button className="btn" onClick={() => handle('remind me when it is two stops away', 1, 'action')}>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.5-2.5h-5A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.8V3h-3v1.2A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg>
+                      <button className="btn" onClick={() => {
+                        // Ask for notifications on this tap (a user gesture) so a backgrounded page can still alert.
+                        try { if (window.Notification?.permission === 'default') Notification.requestPermission(); } catch { /* ignore */ }
+                        handle('remind me when it is two stops away', 1, 'action');
+                      }}>
+                        <Icon name="bell" />
                         Remind me
                       </button>
                     )}
-                    <a className="btn ghost" href={CHENNAI_ONE_URL} target="_blank" rel="noreferrer" aria-label="Buy ticket in Chennai One">Buy ticket</a>
+                    <a className="btn ghost" href={CHENNAI_ONE_URL} target="_blank" rel="noreferrer" aria-label="Get tickets in the Chennai One app (opens in a new tab)">Buy ticket <Icon name="external" /></a>
                   </div>
                   {card.options?.length > 0 && (
                     <details className="others">
@@ -329,7 +394,7 @@ function Main({ net }) {
                         <div className="other" key={o.id}>
                           <ModeTag mode={o.mode} />
                           <b>{o.id}</b>
-                          <span>in {Math.max(1, Math.round(o.wait - elapsed))} min</span>
+                          <span>{o.at ? `at ${o.at}` : `in about ${Math.max(1, Math.round(o.wait - elapsed))} min`}</span>
                           <span className="dim clip" title={o.towards ? `towards ${o.towards}` : `from ${o.from}`}>{o.towards ? `towards ${o.towards}` : `from ${o.from}`}</span>
                         </div>
                       ))}
@@ -342,9 +407,11 @@ function Main({ net }) {
 
               {view.chips && (
                 <div className="fallback">
-                  <h2>Or tap where you want to go</h2>
+                  <h2>{view.ask === 'origin' ? 'Or tap where you are now' : 'Or tap where you want to go'}</h2>
                   <div className="stop-grid">
-                    {view.chips.map(c => <button key={c} className="chip" onClick={() => handle(`to ${c}`, 1, 'tap')}>{c}</button>)}
+                    {view.chips.map(c => (
+                      <button key={c} className="chip" onClick={() => handle(view.ask === 'origin' ? `from ${c}` : `to ${c}`, 1, 'tap')}>{c}</button>
+                    ))}
                   </div>
                 </div>
               )}
@@ -358,24 +425,24 @@ function Main({ net }) {
           {phase === 'listening' && (
             <p className="live" aria-live="polite">{partial ? `“${partial}”` : 'Listening… speak now'}</p>
           )}
-          {phase === 'speaking' && <p className="live speaking">Speaking… tap the mic to interrupt</p>}
+          {phase === 'speaking' && <p className="live speaking">Speaking…</p>}
           <div className="dock-row">
             <button className="dock-side" onClick={() => setSheet('type')}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 6h18v12H3V6zm2 2v2h2V8H5zm3 0v2h2V8H8zm3 0v2h2V8h-2zm3 0v2h2V8h-2zm3 0v2h2V8h-2zM5 11v2h2v-2H5zm3 0v2h2v-2H8zm3 0v2h2v-2h-2zm3 0v2h2v-2h-2zm3 0v2h2v-2h-2zM7 14v2h10v-2H7z"/></svg>
+              <Icon name="keyboard" />
               Type
             </button>
-            <button className={`mic ${phase}`} onClick={micTap}
-              aria-label={phase === 'listening' ? 'Stop listening' : 'Tap and ask your question'} aria-pressed={phase === 'listening'}>
+            <button className={`mic ${phase} ${micBlocked ? 'blocked' : ''}`} onClick={micTap}
+              aria-label={micLabel} aria-pressed={phase === 'listening'}>
               {phase === 'listening'
                 ? <span className="bars" aria-hidden="true"><i /><i /><i /><i /></span>
-                : <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z" /></svg>}
+                : <Icon name="mic" />}
             </button>
             <button className="dock-side" onClick={startOver} disabled={!hasAnswer}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>
+              <Icon name="restart" />
               Start over
             </button>
           </div>
-          <p className="mic-hint">{phase === 'listening' ? 'Tap to stop' : 'Tap to speak'}</p>
+          <p className="mic-hint" aria-hidden="true">{micHint}</p>
         </footer>
       </main>
 

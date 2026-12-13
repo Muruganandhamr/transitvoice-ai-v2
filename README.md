@@ -106,11 +106,32 @@ The built file is committed, so `docker compose up` and the Vercel deploy need n
 ## Safety design
 
 - Confidence below 0.6: the app repeats what it thinks it heard and asks yes or no. It never guesses.
-- Every answer says "Scheduled time, not live".
+- Every answer says "Timetable time, not live tracking" on the board and "by the timetable" when spoken; times count down to "Due", never "Now".
 - A close-but-not-exact place name is confirmed, and an unknown one is named back, never swapped for a guess.
 - Silence twice: large tap buttons for popular stops.
 - Browser without speech support: clear message plus tap buttons.
 - Nothing running: says when the last one left and when the first one comes.
+
+## What changed in v2.4 (usability review fixes)
+
+- **Mode words are obeyed.** "metro to X" or "train to X" answers with that mode only, alternatives included. A metro or train trip with one change is preferred over switching to a bus. A place with no station of that mode gets the nearest stations within walking distance.
+- **Sunday metro.** The source timetable has no Sunday metro trips, but the metro runs. Saturday's timetable is used for the missing day, and the board says the times are estimated.
+- **"Cheapest"** changes the pick. Metro fares come from the data. Bus and train fares are not in the data, so the pick is ranked by kind of ride (train, then bus, then metro), and the board says so.
+- **Time words.** "Evening", "at 7 pm" and "tomorrow morning" search from that time, and the answer gives clock times.
+- **Scope replies.** A city outside Chennai ("bus to Bangalore") and off-topic questions ("weather") get a clear reply, not "I don't know a place called…". "Chennai" on its own is never treated as a stop.
+- **Readback line.** "Looking for: Metro · Chennai Central → Guindy · this evening · cheapest" sits above every answer. The From pill fills in from the conversation, but only stops picked in the From sheet are remembered for the next visit.
+- **Accessibility.**
+  - The answer board is plain content, so screen readers read the route and time.
+  - "Hear the answer again" is a real button.
+  - Focus moves to each new answer.
+  - The countdown no longer re-announces.
+  - The mic's label and hint follow its state: listening, speaking, or blocked.
+  - Tamil text is marked `lang="ta"`.
+- **Reminders** say "keep this page open" and ask for notification permission when you tap Remind me.
+
+## Look (v2.5)
+
+The UI is minimalist Material 3: generated light and dark colour tokens (`npm run theme`), Fluent 3D mode icons (MIT) and Material Symbols (Apache 2.0). See `docs/DESIGN_DECISIONS.md`.
 
 ## Limits (honest)
 
