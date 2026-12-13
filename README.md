@@ -129,6 +129,10 @@ The built file is committed, so `docker compose up` and the Vercel deploy need n
   - Tamil text is marked `lang="ta"`.
 - **Reminders** say "keep this page open" and ask for notification permission when you tap Remind me.
 
+## Look (v2.5)
+
+The UI is minimalist Material 3: generated light and dark colour tokens (`npm run theme`), Fluent 3D mode icons (MIT) and Material Symbols (Apache 2.0). See `docs/DESIGN_DECISIONS.md`.
+
 ## Limits (honest)
 
 - Times are **scheduled, not live**. MTC times were collected from the MTC app (April 2026) by the

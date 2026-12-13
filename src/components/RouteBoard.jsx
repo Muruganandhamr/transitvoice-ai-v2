@@ -1,5 +1,6 @@
 import React, { forwardRef } from 'react';
 import { roundMin } from '../lib/reply.js';
+import Icon, { ModeIcon3D } from './Icon.jsx';
 
 const MODE = { bus: 'Bus', train: 'Train', metro: 'Metro', walk: 'Walk' };
 const MODE_TA = { bus: 'பேருந்து', train: 'ரயில்', metro: 'மெட்ரோ', walk: 'நடை' };
@@ -7,26 +8,13 @@ const MODE_TA = { bus: 'பேருந்து', train: 'ரயில்', met
 export function ModeTag({ mode, tamil }) {
   return (
     <span className={`mode mode-${mode}`}>
-      <ModeIcon mode={mode} />
+      <ModeIcon3D mode={mode} />
       {MODE[mode]}{tamil && <span className="ta"> {MODE_TA[mode]}</span>}
     </span>
   );
 }
 
-export function ModeIcon({ mode }) {
-  if (mode === 'walk') return (
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.5 5.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9.8 8.9 7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3A7.3 7.3 0 0 0 19 13v-2a5 5 0 0 1-4.3-2.4l-1-1.6a2 2 0 0 0-2.5-.8L6 8.3V13h2V9.6z"/></svg>
-  );
-  if (mode === 'bus') return (
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-1 1.7V20h-2.5v-2h-11v2H4v-2.3A2 2 0 0 1 3 16V6a2 2 0 0 1 2-2zm0 2v5h14V6H5zm2 7.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm10 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>
-  );
-  if (mode === 'metro') return (
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c4 0 7 .5 7 4v9.5a3.5 3.5 0 0 1-2.4 3.3L18 21h-2.2l-1.3-2h-5l-1.3 2H6l1.4-2.2A3.5 3.5 0 0 1 5 15.5V6c0-3.5 3-4 7-4zM7 7v4h10V7H7zm1.5 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>
-  );
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c4.4 0 8 .6 8 4.5V16a3 3 0 0 1-3 3l1.5 2H16l-1.5-2h-5L8 21H5.5L7 19a3 3 0 0 1-3-3V6.5C4 2.6 7.6 2 12 2zM6 7v3h5V7H6zm7 0v3h5V7h-5zM7.5 13.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>
-  );
-}
+export { ModeIcon3D as ModeIcon };
 
 // Minutes left, counted down live from when the answer arrived. These are timetable times, so the
 // board never says "Now" (that reads as live tracking); it says "Due".
@@ -48,7 +36,7 @@ const Board = forwardRef(function Board({ className, onReplay, children }, ref) 
       {onReplay && (
         <button type="button" className="board-replay" aria-label="Hear the answer again"
           onClick={e => { e.stopPropagation(); onReplay(); }}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>
+          <Icon name="volume" />
         </button>
       )}
     </section>
@@ -118,11 +106,11 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, tamil, captio
 
   if (card.kind === 'plan') return (
     <Board ref={ref} className="board" onReplay={onReplay}>
+      {card.note && <p className="board-note">{card.note}</p>}
       <div className="board-top">
         <span className="board-kicker">{card.changes ? `${card.changes} change${card.changes > 1 ? 's' : ''}` : 'Direct'}</span>
         <span className="board-dest clip" title={`to ${card.to}`}>to {card.to}</span>
       </div>
-      {card.note && <p className="board-note">{card.note}</p>}
       <div className="board-main">
         <span className="board-min">{roundMin(card.at ? card.total : card.total - elapsed)}<small> min trip</small></span>
       </div>
@@ -160,7 +148,7 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, tamil, captio
         <span className="board-dest clip" title={`to ${card.to}`}>to {card.to}</span>
       </div>
       <div className="board-main">
-        <span className="board-route" aria-label={`Route ${card.id}`}>{card.id}</span>
+        <span className={`board-route line-${String(card.id).toLowerCase().replace(/[^a-z]+/g, '-')}`} aria-label={card.mode === 'metro' ? `${card.id} Line` : `Route ${card.id}`}>{card.id}</span>
         {card.at ? <span className="board-min board-time">{card.at}</span> : <Minutes value={left(card.wait, elapsed)} />}
       </div>
       {card.kind === 'platform' || card.platform ? (

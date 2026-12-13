@@ -133,3 +133,21 @@ An eval of 40 questions phrased the way mentors and speech-to-text actually prod
 Result: 40/40 on the original set, and 24/25 on 25 new questions written afterwards (the last one is a fair "Did you mean Poonamallee?"). `npm run eval` reruns it.
 
 **Names:** the screen shows full official stop names, cut with "…" when they don't fit (full name on long-press and for screen readers). Speech uses the short everyday name, because a 50-character name read aloud is hard to follow.
+
+## v2.5: Minimalist Material 3
+
+**What:** The amber LED route board was replaced with a Material 3 design. The colour tokens are generated from one seed, Chennai Metro blue, and run `npm run theme` to rebuild `src/theme.css` in light and dark. The app uses M3 type and shape scales, a filled answer card, tonal and outlined buttons, a large FAB for the mic, bottom sheets and segmented buttons.
+
+**Mode icons:** Fluent 3D emoji by Microsoft (MIT licence, `public/icons/modes/`): front-view bus, train on tracks, metro in a tunnel, and a walking person.
+- Each mode always shows its icon and its name, so the meaning never relies on colour.
+- The official MTC, CMRL and Indian Railways logos are trademarks, so they are not used.
+- To swap the set, replace the four `.webp` files.
+
+**UI icons:** Material Symbols Rounded (Apache 2.0), inlined as SVG paths (`src/lib/icons.js`), so no icon font is downloaded.
+
+**Kept for accessibility:**
+- Atkinson Hyperlegible fills M3's brand typeface slot.
+- The base text size is 20/24px.
+- Every touch target is at least 48px.
+- Every text colour pair is at least 5:1 contrast in both themes.
+- The Metro Blue and Green lines are coloured by line.

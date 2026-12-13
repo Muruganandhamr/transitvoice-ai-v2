@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { pkey, sim } from '../lib/parser.js';
+import Icon from './Icon.jsx';
 
 // Bottom sheet used for settings, stop picker and typing. Esc or the backdrop closes it.
 export function Sheet({ title, onClose, children }) {
@@ -17,7 +18,7 @@ export function Sheet({ title, onClose, children }) {
         <div className="sheet-head">
           <h2>{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6 10.6 12 5 6.4z"/></svg>
+            <Icon name="close" />
           </button>
         </div>
         {children}
@@ -93,7 +94,7 @@ export function StopSheet({ index, current, onPick, onLocate, locating, onClose 
   return (
     <Sheet title="Where are you now?" onClose={onClose}>
       <button className="wide-btn primary" onClick={onLocate} disabled={locating}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm-1-7h2v3.06A8 8 0 0 1 19.94 11H23v2h-3.06A8 8 0 0 1 13 19.94V23h-2v-3.06A8 8 0 0 1 4.06 13H1v-2h3.06A8 8 0 0 1 11 4.06V1zm1 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>
+        <Icon name="locate" />
         {locating ? 'Finding your nearest stop…' : 'Use my location'}
       </button>
       <input className="search" type="search" value={q} onChange={e => setQ(e.target.value)}

@@ -11,6 +11,7 @@ import { loadPrefs, savePrefs, loadRecents, addRecent } from './lib/store.js';
 import RouteBoard, { ModeTag } from './components/RouteBoard.jsx';
 import { SettingsSheet, StopSheet, TypeSheet } from './components/Sheets.jsx';
 import Presenter from './components/Presenter.jsx';
+import Icon from './components/Icon.jsx';
 
 // Demo helpers: ?time=08:30 pretends it is 8:30 am, ?near=adyar sets where you are (an area or
 // stop id), ?demo=1 makes reminders fire fast, ?present=1 opens the "How it understood you" panel.
@@ -81,7 +82,7 @@ function Understood({ u, heard, onEdit }) {
         <b>{u.to || 'any direction'}</b>
       </span>
       {parts.map(x => <span key={x} className="u-tag">{x}</span>)}
-      <span className="heard-fix">Edit</span>
+      <span className="heard-fix"><Icon name="edit" />Edit</span>
     </button>
   );
 }
@@ -300,12 +301,12 @@ function Main({ net }) {
       <main className="app">
         <header className="top">
           <button className="origin-pill" onClick={() => setSheet('stop')} aria-label={`Starting from: ${prefs.origin ? refName(net, prefs.origin) : 'not set'}. Change`}>
-            <span className={`dot ${prefs.origin ? 'set' : ''}`} aria-hidden="true" />
+            <Icon name="place" />
             <span className="clip">{prefs.origin ? <>From <b>{refName(net, prefs.origin)}</b></> : 'Set where you are'}</span>
-            <svg className="chev" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 10l5 5 5-5z"/></svg>
+            <Icon name="drop" className="chev" />
           </button>
           <button className="icon-btn" onClick={() => setSheet('settings')} aria-label="Settings">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 7h10.2a3 3 0 0 1 5.6 0H21v2h-2.2a3 3 0 0 1-5.6 0H3V7zm13 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM3 15h2.2a3 3 0 0 1 5.6 0H21v2H10.8a3 3 0 0 1-5.6 0H3v-2zm5 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg>
+            <Icon name="tune" />
           </button>
         </header>
 
@@ -380,11 +381,11 @@ function Main({ net }) {
                         try { if (window.Notification?.permission === 'default') Notification.requestPermission(); } catch { /* ignore */ }
                         handle('remind me when it is two stops away', 1, 'action');
                       }}>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.5-2.5h-5A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.8V3h-3v1.2A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg>
+                        <Icon name="bell" />
                         Remind me
                       </button>
                     )}
-                    <a className="btn ghost" href={CHENNAI_ONE_URL} target="_blank" rel="noreferrer" aria-label="Get tickets in the Chennai One app (opens in a new tab)">Buy ticket <span aria-hidden="true">↗</span></a>
+                    <a className="btn ghost" href={CHENNAI_ONE_URL} target="_blank" rel="noreferrer" aria-label="Get tickets in the Chennai One app (opens in a new tab)">Buy ticket <Icon name="external" /></a>
                   </div>
                   {card.options?.length > 0 && (
                     <details className="others">
@@ -427,17 +428,17 @@ function Main({ net }) {
           {phase === 'speaking' && <p className="live speaking">Speaking…</p>}
           <div className="dock-row">
             <button className="dock-side" onClick={() => setSheet('type')}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 6h18v12H3V6zm2 2v2h2V8H5zm3 0v2h2V8H8zm3 0v2h2V8h-2zm3 0v2h2V8h-2zm3 0v2h2V8h-2zM5 11v2h2v-2H5zm3 0v2h2v-2H8zm3 0v2h2v-2h-2zm3 0v2h2v-2h-2zm3 0v2h2v-2h-2zM7 14v2h10v-2H7z"/></svg>
+              <Icon name="keyboard" />
               Type
             </button>
             <button className={`mic ${phase} ${micBlocked ? 'blocked' : ''}`} onClick={micTap}
               aria-label={micLabel} aria-pressed={phase === 'listening'}>
               {phase === 'listening'
                 ? <span className="bars" aria-hidden="true"><i /><i /><i /><i /></span>
-                : <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z" /></svg>}
+                : <Icon name="mic" />}
             </button>
             <button className="dock-side" onClick={startOver} disabled={!hasAnswer}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>
+              <Icon name="restart" />
               Start over
             </button>
           </div>
