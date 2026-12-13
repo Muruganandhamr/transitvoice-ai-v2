@@ -36,7 +36,7 @@ function Minutes({ value }) {
   if (m <= 0) return <span className="board-min">Due</span>;
   return <span className="board-min">{m}<small> min</small></span>;
 }
-const Sched = ({ later }) => <p className="board-sched">{later ? 'Timetable time' : 'Timetable time, not live tracking'}</p>;
+const Sched = () => <p className="board-sched">Timetable, not live</p>;
 
 // The board is plain content, so screen readers read the route, time and stop. Tapping anywhere on
 // it still replays the answer (one hand is often holding a bag or a child); the real control for
@@ -153,7 +153,7 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, tamil, captio
   // next | platform
   return (
     <Board ref={ref} className={`board board-${card.mode}`} onReplay={onReplay}>
-      {card.switched && <p className="board-note">No direct {card.switched} {card.whenLabel || 'right now'}. This is the fastest other way.</p>}
+      {card.switched && <p className="board-note">No direct {card.switched} · fastest other way</p>}
       {card.note && <p className="board-note">{card.note}</p>}
       <div className="board-top">
         <ModeTag mode={card.mode} tamil={tamil} />

@@ -33,7 +33,7 @@ const lead = opt => (opt?.when ? `${capFirst(opt.when.label)}, ` : '');
 const lowerThe = v => v.replace(/^The /, 'the ').replace(/^Bus /, 'bus ');
 const DAY_NAME = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const estNote = (opt, mode) => (opt?.estimated?.(mode)
-  ? `${DAY_NAME[opt.weekday] || 'Today'}'s ${mode === 'metro' ? 'metro' : MODE_WORD[mode]} times are estimated (missing from the timetable).` : null);
+  ? `Estimated ${DAY_NAME[opt.weekday] || ''} times`.replace('  ', ' ') : null);
 
 // Cards show official names (the screen cuts long ones with "…"); speech uses the short names.
 const onScreen = B => B.fullName || B.name;
@@ -138,19 +138,19 @@ export const R = {
       speech: `${s1} ${firstSentence}`,
       ta: `${taPlace(B)} செல்ல குறைந்த செலவு: ${best.p.label} ${taMode(best.p.mode)}. ${base.ta}`,
       card: { ...base.card, pref: 'cheapest',
-        note: [fare ? 'Cheapest direct ride' : 'Usually cheapest (train, then bus, then metro). Bus and train fares aren\'t in the data yet.', base.card.note].filter(Boolean).join(' ') }
+        note: [fare ? 'Cheapest' : 'Usually cheapest', base.card.note].filter(Boolean).join(' · ') }
     };
   },
 
   // Asked about a place outside the network ("bus to Bangalore").
   outside: city => ({
-    speech: `I only know buses, trains and metro inside Chennai, so I can't plan a trip to ${city}. For ${city}, use an intercity bus or train booking app.`,
+    speech: `I only cover Chennai. For ${city}, use an intercity bus or train app.`,
     ta: `நான் சென்னைக்குள் மட்டுமே உதவ முடியும். ${city} பயணத்துக்கு வெளியூர் பேருந்து அல்லது ரயில் முன்பதிவு செயலியைப் பாருங்கள்.`,
     scope: 'outside'
   }),
   // Not a travel question at all ("what's the weather").
   offTopic: () => ({
-    speech: 'I can only help with buses, trains and metro in Chennai. Try: next bus to T. Nagar.',
+    speech: 'I only help with buses, trains and metro in Chennai.',
     ta: 'சென்னை பேருந்து, ரயில், மெட்ரோ பற்றி மட்டுமே உதவ முடியும்.',
     chips: POPULAR, ask: 'destination', scope: 'offTopic'
   }),
@@ -180,7 +180,7 @@ export const R = {
       card: {
         kind: 'plan', total: trip.arr - now, wait: trip.dep - now, to: onScreen(B), fare, changes: rides.length - 1,
         at: opt.when ? clock(trip.dep) : null, whenLabel: opt.when?.label ?? null,
-        note: [note.trim() || null, ...new Set(rides.map(l => estNote(opt, l.mode)))].filter(Boolean).join(' ') || null,
+        note: [note ? `No direct ${MODE_WORD[asked]}` : null, ...new Set(rides.map(l => estNote(opt, l.mode)))].filter(Boolean).join(' · ') || null,
         legs: trip.legs.map(l => (l.mode === 'walk'
           ? { mode: 'walk', minutes: l.minutes, to: stopFull(net, l.to) }
           : { mode: l.mode, id: l.label, from: stopFull(net, l.from), to: stopFull(net, l.to), at: clock(l.dep), platform: l.p.p?.[l.i] || null }))

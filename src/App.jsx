@@ -70,18 +70,19 @@ export default function App() {
 
 // "Looking for: Metro · Chennai Central → Guindy · this evening · cheapest". Shows the whole question
 // as the app understood it, so a misheard word is caught before anyone walks to the wrong stop.
-function Understood({ u }) {
+function Understood({ u, heard, onEdit }) {
   const parts = [u.mode, u.when, u.pref].filter(Boolean);
+  const said = [u.from || 'where you are', 'to', u.to || 'any direction', ...parts].join(' ');
   return (
-    <p className="understood">
-      <span className="u-label">Looking for</span>{' '}
+    <button className="understood" onClick={onEdit} aria-label={`Looking for ${said}.${heard ? ` You said ${heard}.` : ''} Tap to edit`}>
       <span className="u-trip">
-        {u.from ? <>{u.from}</> : <span className="u-missing">where you are?</span>}
-        <span aria-hidden="true"> → </span><span className="sr-only"> to </span>
+        {u.from ? u.from : <span className="u-missing">From?</span>}
+        <span aria-hidden="true"> → </span>
         <b>{u.to || 'any direction'}</b>
       </span>
       {parts.map(x => <span key={x} className="u-tag">{x}</span>)}
-    </p>
+      <span className="heard-fix">Edit</span>
+    </button>
   );
 }
 
@@ -347,7 +348,8 @@ function Main({ net }) {
 
           {hasAnswer && (
             <section className="convo">
-              {heard && phase !== 'listening' && (
+              {/* One line, not two: once the question is understood, the readback replaces "You said". */}
+              {heard && phase !== 'listening' && !view.understood && (
                 <button className="heard" onClick={() => setSheet('type')} aria-label={`You said ${heard.text}. Tap to edit`}>
                   <span className="heard-label">You said</span>
                   <span className="heard-text">“{heard.text}”</span>
@@ -355,7 +357,7 @@ function Main({ net }) {
                 </button>
               )}
 
-              {view.understood && <Understood u={view.understood} />}
+              {view.understood && phase !== 'listening' && <Understood u={view.understood} heard={heard?.text} onEdit={() => setSheet('type')} />}
 
               {!card && view.speech && (
                 <p className="question" ref={questionRef} tabIndex={-1}>{view.speech}{caption && <span className="ta block" lang="ta">{caption}</span>}</p>

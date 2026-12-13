@@ -257,7 +257,7 @@ test('metro runs on Sunday (missing from the source timetable), and the answer s
   const r = say(initialState(), 'metro from Chennai Central to Guindy', SUN(11, 40));
   assert.equal(r.reply.card.mode, 'metro');
   assert.ok(!r.reply.card.switched);
-  assert.match(r.reply.card.note, /estimated/);
+  assert.match(r.reply.card.note, /Estimated/);
   // Weekdays are real timetable times: no note.
   const w = say(initialState(), 'metro from Chennai Central to Guindy', at(11, 40));
   assert.equal(w.reply.card.mode, 'metro');
@@ -303,7 +303,7 @@ test('time words are honoured: "evening" searches from 6 pm and the answer says 
 test('outside Chennai and off-topic questions get a clear scope reply, not "unknown place"', () => {
   const out = say(initialState(), 'bus from Chennai to Bangalore').reply;
   assert.equal(out.scope, 'outside');
-  assert.match(out.speech, /inside Chennai.*Bangalore/);
+  assert.match(out.speech, /only cover Chennai.*Bangalore/);
   assert.doesNotMatch(out.speech, /don't know a place/);
   for (const q of ['what is the weather today', 'who won the cricket match', 'tell me a joke about cats please']) {
     assert.equal(say(initialState(), q).reply.scope, 'offTopic', q);

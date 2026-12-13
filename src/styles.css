@@ -350,3 +350,7 @@ h1, h2, h3, p { margin: 0; }
 .heard { min-height: 48px; }
 .reminder .dim { color: var(--muted); font-weight: 400; }
 .mic.blocked { background: #5b6672; color: #fff; }
+/* v2.4.1: less text. The readback is the one line above the answer and doubles as "Edit". */
+.understood { cursor: pointer; text-align: left; color: var(--ink); font: inherit; font-size: 1em; padding: .45em .75em; min-height: 48px; }
+.understood .heard-fix { margin-left: auto; }
+.board-note { margin-bottom: .5em; }
