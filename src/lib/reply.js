@@ -159,7 +159,7 @@ export const R = {
     const rides = trip.legs.filter(l => l.mode !== 'walk');
     const endAt = (l, n) => {
       const stop = stopLabel(net, l.to);
-      if (n < rides.length - 1 || stop.toLowerCase().includes(B.name.toLowerCase())) return stop;
+      if (n < rides.length - 1 || stop.toLowerCase().includes(B.name.toLowerCase()) || B.kind === 'stop') return stop;
       return `${stop}, ${B.kind === 'landmark' ? 'near' : 'in'} ${B.name}`;
     };
     const parts = rides.map((l, n) => (n === 0

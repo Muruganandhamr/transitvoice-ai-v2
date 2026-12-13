@@ -110,7 +110,8 @@ function buildSlots(state, p) {
 // "Metro · Chennai Central → Guindy · this evening · cheapest".
 export function understood(slots, ctx) {
   if (!slots || (!slots.destination && !slots.route)) return null;
-  const name = v => (typeof v === 'string' ? refName(ctx.net, v) : Array.isArray(v) ? null : null);
+  // Still choosing between same-named places: show the name with a question mark ("Gandhi Nagar?").
+  const name = v => (typeof v === 'string' ? refName(ctx.net, v) : Array.isArray(v) && v.length ? `${(resolve(ctx.net, v[0])?.name || '').replace(/ (Metro|station)$/, '')}?` : null);
   return {
     mode: slots.route ? `Bus ${slots.route}` : slots.mode ? { bus: 'Bus', train: 'Train', metro: 'Metro' }[slots.mode] : null,
     from: name(slots.origin), to: name(slots.destination),
