@@ -51,7 +51,7 @@ export function SettingsSheet({ prefs, setPrefs, tamilVoice, presenter, setPrese
         options={[['normal', 'Normal'], ['slow', 'Slow']]} />
       <Segmented label="Tamil" value={prefs.tamil ? (prefs.speakTamil ? 'speak' : 'caption') : 'off'}
         onChange={v => setPrefs(p => ({ ...p, tamil: v !== 'off', speakTamil: v === 'speak' }))}
-        options={[['off', 'Off'], ['caption', 'Show தமிழ்'], ...(tamilVoice ? [['speak', 'Speak தமிழ்']] : [])]} />
+        options={[['off', 'Off'], ['caption', <>Show <span lang="ta">தமிழ்</span></>], ...(tamilVoice ? [['speak', <>Speak <span lang="ta">தமிழ்</span></>]] : [])]} />
       {!tamilVoice && <p className="hint">This device has no Tamil voice, so replies are spoken in English with Tamil text on screen.</p>}
       <Segmented label="Show how it understood me" value={presenter ? 'on' : 'off'} onChange={v => setPresenter(v === 'on')}
         options={[['off', 'Off'], ['on', 'On']]} />

@@ -249,3 +249,89 @@ test('screen shows the full official name; speech keeps it short', () => {
   assert.match(r.reply.card.to, / Or /);          // "Kannagi Statue Or Presidency College"
   assert.doesNotMatch(r.reply.speech, / Or /);
 });
+
+// ---------- v2.4: review fixes ----------
+const SUN = (h, m = 0) => ({ net, index, nowMin: h * 60 + m, weekday: 6 });
+
+test('metro runs on Sunday (missing from the source timetable), and the answer says it is estimated', () => {
+  const r = say(initialState(), 'metro from Chennai Central to Guindy', SUN(11, 40));
+  assert.equal(r.reply.card.mode, 'metro');
+  assert.ok(!r.reply.card.switched);
+  assert.match(r.reply.card.note, /estimated/);
+  // Weekdays are real timetable times: no note.
+  const w = say(initialState(), 'metro from Chennai Central to Guindy', at(11, 40));
+  assert.equal(w.reply.card.mode, 'metro');
+  assert.equal(w.reply.card.note, null);
+});
+
+test('asking for a mode restricts the answer to that mode, alternatives included', () => {
+  for (const [o, q, mode] of [['p:tambaram', 'train to Guindy', 'train'], ['p:anna-nagar', 'metro to Central', 'metro'], ['p:adyar', 'bus to T Nagar', 'bus']]) {
+    const c = say(initialState(o), q).reply.card;
+    const modes = c.kind === 'plan' ? c.legs.filter(l => l.mode !== 'walk').map(l => l.mode) : [c.mode, ...c.options.map(x => x.mode)];
+    assert.ok(modes.every(m => m === mode), `${q}: ${modes}`);
+  }
+});
+
+test('metro to a place with no metro station: rides the metro to the nearest station', () => {
+  const r = say(initialState('p:koyambedu'), 'metro to T Nagar');
+  const c = r.reply.card;
+  const modes = c.kind === 'plan' ? c.legs.map(l => l.mode) : [c.mode];
+  assert.ok(modes.includes('metro'), JSON.stringify(c));
+});
+
+test('"cheapest" changes the pick and says what it is based on', () => {
+  const r = say(initialState(), 'cheapest way from Koyambedu to Guindy');
+  assert.equal(r.reply.card.pref, 'cheapest');
+  assert.match(r.reply.speech, /cheapest/);
+  assert.equal(r.reply.understood.pref, 'cheapest');
+  const fast = say(initialState(), 'from Koyambedu to Guindy').reply.card;
+  const rank = { train: 0, bus: 1, metro: 2 };
+  assert.ok(rank[r.reply.card.mode] <= rank[fast.mode]);
+});
+
+test('time words are honoured: "evening" searches from 6 pm and the answer says when', () => {
+  const r = say(initialState(), 'airport to marina beach evening', at(11, 40));
+  assert.equal(r.reply.understood.when, 'this evening');
+  assert.match(r.reply.speech, /^This evening,/);
+  assert.match(r.reply.speech, /at \d{1,2}:\d{2} pm/);
+  assert.ok(r.reply.card.at);
+  const seven = say(initialState('p:adyar'), 'next bus to T Nagar at 7 pm', at(11, 40));
+  assert.equal(seven.reply.understood.when, 'at 7 pm');
+  assert.match(seven.reply.card.at, /^7:\d{2} pm$/);
+});
+
+test('outside Chennai and off-topic questions get a clear scope reply, not "unknown place"', () => {
+  const out = say(initialState(), 'bus from Chennai to Bangalore').reply;
+  assert.equal(out.scope, 'outside');
+  assert.match(out.speech, /inside Chennai.*Bangalore/);
+  assert.doesNotMatch(out.speech, /don't know a place/);
+  for (const q of ['what is the weather today', 'who won the cricket match', 'tell me a joke about cats please']) {
+    assert.equal(say(initialState(), q).reply.scope, 'offTopic', q);
+  }
+  // Still works: places that look like other words, and short unknown names.
+  assert.deepEqual(ref('Pondy Bazaar'), ['p:t-nagar']);
+  assert.match(say(initialState('p:adyar'), 'next bus to Velacheri Nagar Extension').reply.speech, /don't know a place|Did you mean|Velachery/);
+  assert.ok(say(initialState('p:adyar'), 'Remind me when it is two stops away').reply.scope == null);
+});
+
+test('readback: the full understood question, and the origin answer fills the starting point', () => {
+  let r = say(initialState(), 'next bus to T Nagar');
+  assert.equal(r.reply.ask, 'origin');
+  assert.equal(r.reply.understood.to, 'T. Nagar');
+  assert.equal(r.reply.understood.from, null);
+  r = say(r.state, 'Guindy');
+  assert.equal(r.state.slots.origin, 'p:guindy');
+  assert.deepEqual({ from: r.reply.understood.from, to: r.reply.understood.to }, { from: 'Guindy', to: 'T. Nagar' });
+  const m = say(initialState(), 'metro from Chennai Central to Guindy', at(9)).reply.understood;
+  assert.equal(m.mode, 'Metro');
+  assert.equal(m.from, 'Chennai Central');
+});
+
+test('an unclear answer to "Where are you now?" keeps asking for the starting point', () => {
+  let r = say(initialState(), 'next bus to T Nagar');
+  r = say(r.state, 'xyzq');
+  assert.equal(r.reply.ask, 'origin');
+  r = say(r.state, 'from Guindy');
+  assert.equal(r.state.slots.origin, 'p:guindy');
+  assert.equal(r.state.slots.destination, 'p:t-nagar');
+});

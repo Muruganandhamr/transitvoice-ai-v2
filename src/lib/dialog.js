@@ -4,7 +4,7 @@
 // ctx = { net, index, nowMin, weekday }: the loaded network, its place index, the time now
 // (minutes since midnight) and the day (0 = Monday).
 import { parseUtterance, findPlaces, isYes, isNo, norm, parseStopsAway, slotValue, sim } from './parser.js';
-import { resolve, directOptions, planTrip, lastDeparture, platformFor, stopsAwayTime, nearestArea, km, routeAt, routeExists, nearestOnRoute } from './network.js';
+import { resolve, directOptions, planTrip, lastDeparture, platformFor, stopsAwayTime, nearestArea, km, routeAt, routeExists, nearestOnRoute, withModeStops, isEstimated, refName } from './network.js';
 import { R, POPULAR } from './reply.js';
 
 export const CONFIDENCE_MIN = 0.6; // speech engine confidence below this: repeat back, never guess
@@ -12,14 +12,17 @@ export const MATCH_SURE = 0.92;    // place-name match below this: "Did you mean
 
 // `origin` can be pre-filled from GPS or a saved stop, so we skip "Where are you now?".
 export const initialState = (origin = null) => ({
-  slots: { intent: null, origin, destination: null, mode: null }, // place ref, or array of refs if ambiguous
+  slots: { intent: null, origin, destination: null, mode: null, pref: null, when: null }, // place ref, or array of refs if ambiguous
   pending: null, // {type:'slot'|'confirm'|'disambiguate', ...}
   last: null,    // last ride we answered with, used by "alert me"
   failures: 0
 });
 
 const withChips = (s, reply) => (s.failures >= 2 && !reply.chips ? { ...reply, chips: POPULAR } : reply);
-const fail = (s, reply) => { const n = { ...s, failures: s.failures + 1 }; return { state: n, reply: withChips(n, reply) }; };
+// While a question is still open ("Where are you now?"), every follow-up reply keeps saying which
+// question it is, so tap-to-answer chips fill the right slot and carry the right heading.
+const keepAsk = (s, reply) => (s.pending?.type === 'slot' && !reply.ask ? { ...reply, ask: s.pending.slot } : reply);
+const fail = (s, reply) => { const n = { ...s, failures: s.failures + 1 }; return { state: n, reply: keepAsk(n, withChips(n, reply)) }; };
 const ok = (state, reply) => ({ state: { ...state, failures: 0 }, reply });
 
 // Called by the UI when nothing was heard for 5 seconds.
@@ -30,11 +33,14 @@ export function onSilence(state) {
 export function respond(state, { text, confidence = 1 }, ctx) {
   const t = norm(text);
   if (!t) return onSilence(state);
-  const p = parseUtterance(t, ctx.index);
+  const p = parseUtterance(t, ctx.index, ctx.nowMin);
 
   if (p.intent === 'reset') return ok(initialState(state.slots.origin), R.welcome());
   if (p.intent === 'thanks' && !p.matches.length) return ok(state, R.thanks());
   if (p.intent === 'help' && !p.matches.length) return ok({ ...state, pending: null }, R.help());
+  // Out of scope: say what this app covers instead of "I don't know a place called Weather".
+  if (p.outside) return ok({ ...state, pending: null }, R.outside(p.outside));
+  if (p.offTopic && state.pending?.type !== 'confirm' && state.pending?.type !== 'disambiguate') return ok({ ...state, pending: null }, R.offTopic());
 
   // 1. Waiting for yes/no on a guess
   if (state.pending?.type === 'confirm') {
@@ -67,7 +73,10 @@ export function respond(state, { text, confidence = 1 }, ctx) {
   if (state.pending?.type === 'slot') {
     const m = p.matches[0];
     if (!m) return fail(state, p.unknown ? R.unknownPlace(p.unknown) : state.pending.slot === 'origin' ? R.askOrigin() : R.askDestination());
-    const slots = { ...state.slots, [state.pending.slot]: slotValue(m) };
+    // "Where are you now?" answered with a full question ("from Adyar to Guindy") fills both ends.
+    const slots = { ...state.slots, [state.pending.slot]: slotValue(m),
+      ...(p.origin && p.destination ? { origin: slotValue(p.origin), destination: slotValue(p.destination) } : {}),
+      ...(p.mode ? { mode: p.mode } : {}), ...(p.pref ? { pref: p.pref } : {}), ...(p.when ? { when: p.when } : {}) };
     if (m.score < MATCH_SURE) return ok({ ...state, pending: { type: 'confirm', slots } }, R.confirm(m.refs[0].name));
     return run({ ...state, pending: null, slots }, ctx);
   }
@@ -91,7 +100,21 @@ function buildSlots(state, p) {
     destination: p.intent === 'remind' ? state.slots.destination : p.destination ? slotValue(p.destination) : null,
     stopsAway: parseStopsAway(p.text),
     route: p.route,
-    mode: p.mode ?? (p.intent === 'platform' ? 'train' : null)
+    mode: p.mode ?? (p.intent === 'platform' ? 'train' : null),
+    pref: p.pref,
+    when: p.when
+  };
+}
+
+// What the app understood, shown above the answer so a misheard word is caught at a glance:
+// "Metro · Chennai Central → Guindy · this evening · cheapest".
+export function understood(slots, ctx) {
+  if (!slots || (!slots.destination && !slots.route)) return null;
+  const name = v => (typeof v === 'string' ? refName(ctx.net, v) : Array.isArray(v) ? null : null);
+  return {
+    mode: slots.route ? `Bus ${slots.route}` : slots.mode ? { bus: 'Bus', train: 'Train', metro: 'Metro' }[slots.mode] : null,
+    from: name(slots.origin), to: name(slots.destination),
+    when: slots.when?.label ?? null, pref: slots.pref === 'cheapest' ? 'cheapest' : null
   };
 }
 
@@ -124,8 +147,18 @@ function pickOption(t, options, ctx) {
 }
 
 function run(state, ctx) {
-  const { net, nowMin: now, weekday } = ctx;
-  const { intent, origin, destination, mode } = state.slots;
+  const out = runQuery(state, ctx);
+  const u = understood(out.state.slots, ctx);
+  return u ? { ...out, reply: { ...out.reply, understood: u } } : out;
+}
+
+function runQuery(state, ctx) {
+  const { net } = ctx;
+  const { intent, origin, destination, mode, pref, when } = state.slots;
+  // "Evening" / "at 7 pm" / "tomorrow": search from that time instead of now.
+  const now = when ? when.min : ctx.nowMin;
+  const weekday = when?.tomorrow ? (ctx.weekday + 1) % 7 : ctx.weekday;
+  const opt = { when, weekday, estimated: m => isEstimated(net, m, weekday) };
 
   if (intent === 'remind') {
     if (!state.last) return ok(state, R.needRideFirst());
@@ -154,7 +187,7 @@ function run(state, ctx) {
       return ok({ ...state, pending: { type: 'disambiguate', slot, options } }, R.disambiguate(options));
     }
   }
-  const A = resolve(net, origin), B = resolve(net, destination);
+  const A = withModeStops(net, resolve(net, origin), mode), B = withModeStops(net, resolve(net, destination), mode);
   if (!A) return ask({ ...state, slots: { ...state.slots, origin: null } }, 'origin', R.askOrigin());
   if (!B) return ask(state, 'destination', R.askDestination());
   if (A.ref === B.ref || km(A, B) < 0.25) return ask(state, 'destination', R.samePlace());
@@ -164,7 +197,7 @@ function run(state, ctx) {
     const last = lastDeparture(net, A, B, weekday, { mode });
     const first = directOptions(net, A, B, now, weekday, { mode, horizon: 1440 }).sort((a, b) => a.dep - b.dep)[0];
     if (!last && !first) return ok(state, R.notFound(B, mode));
-    return ok(state, R.night(net, last, first, B, now, mode));
+    return ok(state, R.night(net, last, first, B, now, mode, opt));
   };
 
   if (intent === 'platform') {
@@ -183,18 +216,31 @@ function run(state, ctx) {
     return remember(hit.dep >= now ? hit : null, R.last(net, hit, A, B, now));
   }
 
+  // With a mode asked for, plan with that mode only first; another mode only if it has none.
   const viaPlan = () => {
-    const trip = planTrip(net, A, B, now, weekday);
+    const own = mode && mode !== 'bus' ? planTrip(net, A, B, now, weekday, { mode }) : null;
+    const trip = own && own.dep - now <= 120 ? own : planTrip(net, A, B, now, weekday);
     if (!trip || trip.dep - now > 120) return night();
-    return remember(trip.legs.find(l => l.mode !== 'walk'), R.plan(net, trip, B, now, mode));
+    return remember(trip.legs.find(l => l.mode !== 'walk'), R.plan(net, trip, B, now, mode, opt));
   };
-  if (intent === 'plan') return viaPlan();
+  if (intent === 'plan' && pref !== 'cheapest') return viaPlan();
 
   if (intent === 'route') {
     const all = directOptions(net, A, B, now, weekday, { horizon: 180 });
     const mine = all.find(o => o.p.label === state.slots.route);
-    if (mine) return remember(mine, R.next(net, mine, all.filter(o => o !== mine), A, B, now, null));
+    if (mine) return remember(mine, R.next(net, mine, all.filter(o => o !== mine), A, B, now, null, opt));
     return ok(state, R.routeNotThere(net, state.slots.route, B, all[0], now));
+  }
+
+  // "Cheapest way": metro fares are in the data; bus and train fares are not, so rank by the kind
+  // of ride (suburban train, then bus, then metro) and say that is what the pick is based on.
+  if (pref === 'cheapest') {
+    const all = directOptions(net, A, B, now, weekday, { horizon: 120 });
+    const pool = mode ? all.filter(o => o.p.mode === mode) : all;
+    const rank = { train: 0, bus: 1, metro: 2 };
+    const pick = [...(pool.length ? pool : all)].sort((a, b) => rank[a.p.mode] - rank[b.p.mode] || a.arr - b.arr)[0];
+    if (pick) return remember(pick, R.cheapest(net, pick, all.filter(o => o !== pick), A, B, now, opt));
+    return viaPlan();
   }
 
   if (intent === 'fare') {
@@ -204,13 +250,20 @@ function run(state, ctx) {
     return viaPlan();
   }
 
-  // intent === 'next'
+  // intent === 'next' (and 'plan' + cheapest fell through above)
   const opts = directOptions(net, A, B, now, weekday, { horizon: 120 });
-  if (!opts.length) return viaPlan();
   const mine = mode ? opts.filter(o => o.p.mode === mode) : opts;
-  const best = (mine.length ? mine : opts)[0];
-  const others = opts.filter(o => o !== best);
-  return remember(best, R.next(net, best, others, A, B, now, mode));
+  if (mine.length) {
+    // Asked for a mode: show only that mode, with its other routes as alternatives.
+    return remember(mine[0], R.next(net, mine[0], mine.slice(1), A, B, now, mode, opt));
+  }
+  if (mode && mode !== 'bus') {
+    // No direct metro/train: a metro/train trip with a change beats switching to a bus.
+    const own = planTrip(net, A, B, now, weekday, { mode });
+    if (own && own.dep - now <= 120) return remember(own.legs.find(l => l.mode !== 'walk'), R.plan(net, own, B, now, mode, opt));
+  }
+  if (!opts.length) return viaPlan();
+  return remember(opts[0], R.next(net, opts[0], opts.slice(1), A, B, now, mode, opt));
 }
 
 const ask = (state, slot, reply) => ok({ ...state, pending: { type: 'slot', slot } }, reply);

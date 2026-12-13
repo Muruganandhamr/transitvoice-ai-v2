@@ -20,13 +20,31 @@ export const SKIP = new Set(['to', 'the', 'bus', 'next', 'when', 'from', 'for', 
   'irundhu', 'kadaisi', 'one', 'ok', 'okay', 'tell', 'show', 'today', 'tonight', 'now', 'this', 'that', 'way', 'route',
   'mean', 'meant', 'not', 'wrong', 'um', 'uh', 'hey', 'hi', 'hello', 'sir', 'madam', 'enna', 'number', 'timing', 'timings',
   'fare', 'ticket', 'price', 'cost', 'costs', 'much', 'evlo', 'evvalavu', 'kattanam', 'rate', 'charge', 'does', 'going', 'am',
-  'get', 'reach', 'where', 'bus', 'buses', 'trains', 'about', 'like', 'just', 'still', 'running', 'run', 'runs', 'available']);
+  'get', 'reach', 'where', 'bus', 'buses', 'trains', 'about', 'like', 'just', 'still', 'running', 'run', 'runs', 'available',
+  // time and preference words are read separately (detectWhen, detectPref); never part of a place name
+  'morning', 'afternoon', 'evening', 'night', 'tomorrow', 'pm', 'o', 'clock', 'around', 'by', 'after', 'before', 'later',
+  'cheapest', 'cheap', 'cheaper', 'low', 'lowest', 'budget', 'fastest', 'quickest', 'quick', 'fast', 'faster', 'shortest', 'best',
+  'kammi', 'kammiya', 'seekiram', 'kaalaila', 'saayangalam', 'naalaikku', 'metros', 'locals']);
 // Tamil particles that attach to a place ("Mylapore ku", "Adyar la irundhu"); never part of the name.
 const PARTICLES = new Set(['ku', 'kku', 'poga', 'pogum', 'poganum', 'irundhu', 'lerndhu', 'la', 'le', 'ki']);
 // Words that are never a place on their own ("nagar", "road").
 const GENERIC = new Set(['nagar', 'road', 'main road', 'street', 'station', 'bus stand', 'bus stop', 'depot', 'terminus',
   'junction', 'signal', 'colony', 'school', 'college', 'temple', 'church', 'hospital', 'market', 'salai', 'puram', 'pet',
-  'bus station', 'railway station', 'metro station', 'post office', 'police station', 'new', 'old', 'east', 'west', 'north', 'south']);
+  'bus station', 'railway station', 'metro station', 'post office', 'police station', 'new', 'old', 'east', 'west', 'north', 'south',
+  // The city itself is not a stop: "bus from Chennai to Bangalore" must not ask "which Chennai?".
+  'chennai', 'madras', 'chennai city']);
+
+// Places people ask about that are outside the network. Checked only on words that did not match
+// a Chennai place, so "Pondy Bazaar" (T. Nagar) still works.
+export const OUTSIDE = new Set(['bangalore', 'bengaluru', 'banglore', 'mumbai', 'bombay', 'delhi', 'new delhi', 'hyderabad',
+  'kolkata', 'calcutta', 'madurai', 'coimbatore', 'kovai', 'trichy', 'tiruchirappalli', 'tiruchy', 'salem', 'vellore',
+  'pondicherry', 'puducherry', 'kochi', 'cochin', 'mysore', 'mysuru', 'tirupati', 'tirupathi', 'thanjavur', 'tanjore',
+  'tirunelveli', 'nellai', 'kanyakumari', 'ooty', 'kodaikanal', 'rameswaram', 'nagercoil', 'erode', 'tiruppur', 'hosur',
+  'kerala', 'karnataka', 'andhra', 'goa', 'pune', 'trivandrum', 'thiruvananthapuram', 'nellore', 'vijayawada', 'kumbakonam',
+  'velankanni', 'yercaud', 'karaikudi', 'dindigul', 'cuddalore', 'villupuram', 'krishnagiri', 'dharmapuri', 'karur']);
+// Clearly not about getting somewhere. Kept narrow: a short unknown name still gets "I don't know that place".
+const OFF_TOPIC = /\b(weather|rain(ing)?|temperature|news|cricket|ipl|score|match|movie|film|song|music|joke|recipe|cook|gold rate|petrol price|stock|share price|who are you|your name|who made you|what time is it|what is the time|date today|today s date|horoscope|love|marry|calculate|translate|homework|prime minister|chief minister|president)\b/;
+const TRAVEL = /\b(bus|buses|train|trains|metro|local|station|stop|depot|terminus|go|goes|going|reach|route|platform|ticket|fare|travel|trip|ride|eppo|varum|poga|poganum|pogum|eppadi|enga|from|to|ku|kku|irundhu)\b/;
 
 // Sound-alike key: Chennai place names are spelt many ways (Thiruvanmiyur / Tiruvanmiyur,
 // Nungambakkam / Nungambakam, T. Nagar / Tnagar). Speech engines add their own spellings.
@@ -164,6 +182,46 @@ export function parseStopsAway(t) {
   return Number(m[1]) || WORDS[m[1]] || 2;
 }
 
+// "cheapest" / "fastest". Fastest is the default answer anyway, so only cheapest changes the pick.
+export function detectPref(t) {
+  if (/\b(cheapest|cheap|cheaper|low cost|lowest (fare|price|cost)|less money|budget|kammi|kammiya)\b/.test(t)) return 'cheapest';
+  if (/\b(fastest|quickest|quick|fast|faster|shortest|seekiram)\b/.test(t)) return 'fastest';
+  return null;
+}
+
+// When the person wants to travel, if not now: "evening", "at 7 pm", "tomorrow morning", "8:30".
+// Returns { min, label, tomorrow } or null for "now". `now` is minutes since midnight.
+const PARTS = { morning: [8 * 60, 'this morning'], kaalaila: [8 * 60, 'this morning'], afternoon: [14 * 60, 'this afternoon'],
+  evening: [18 * 60, 'this evening'], saayangalam: [18 * 60, 'this evening'], night: [20 * 60, 'tonight'], tonight: [20 * 60, 'tonight'] };
+const clockLabel = m => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`; };
+export function detectWhen(t, now) {
+  const tomorrow = /\b(tomorrow|tmrw|naalaikku|nalaikku)\b/.test(t);
+  let min = null, label = null, explicit = false;
+  const ap = t.match(/\b(\d{1,2})(?:[:. ](\d{2}))?\s*(am|pm|a m|p m)\b/);
+  const at = !ap && t.match(/\b(?:at|by|around|after)\s+(\d{1,2})(?:[:. ](\d{2}))?(?!\s*(stops?|minutes?|mins?|km))\b/);
+  const bare = !ap && !at && t.match(/\b(\d{1,2})[:.](\d{2})\b/);
+  const m = ap || at || bare;
+  if (m) {
+    let h = Number(m[1]); const mm = Number(m[2] || 0);
+    if (h > 23 || mm > 59) return null;
+    const pm = ap && /p/.test(ap[3]);
+    if (ap) h = (h % 12) + (pm ? 12 : 0);
+    // "at 7" with no am/pm: the next 7 o'clock, unless "morning" was also said.
+    else if (h < 12 && !/\b(morning|kaalaila)\b/.test(t) && (h < 7 || h * 60 + mm < now)) h += 12;
+    min = h * 60 + mm; label = clockLabel(min); explicit = true;
+  } else {
+    const part = Object.keys(PARTS).find(w => new RegExp(`\\b${w}\\b`).test(t));
+    if (part) [min, label] = PARTS[part];
+  }
+  if (min == null) return tomorrow ? { min: 8 * 60, label: 'tomorrow morning', tomorrow: true } : null;
+  if (tomorrow) return { min, label: `tomorrow${explicit ? ` at ${label}` : ` ${label.replace(/^this /, '').replace('tonight', 'night')}`}`, tomorrow: true };
+  // Already that part of the day: answer for now. Already past a clock time: tomorrow.
+  if (!explicit && min <= now + 30 && now < min + 4 * 60) return null;
+  if (min < now - 15) return { min, label: explicit ? `tomorrow at ${label}` : `tomorrow ${label.replace(/^this /, '').replace('tonight', 'night')}`, tomorrow: true };
+  if (min - now <= 20) return null;
+  return { min, label: explicit ? `at ${label}` : label, tomorrow: false };
+}
+
 // Which kind of vehicle the person asked for, if any ("next metro to Airport").
 export function detectMode(t) {
   if (/\bmetro\b/.test(t)) return 'metro';
@@ -200,7 +258,7 @@ export function findRoute(t, labels) {
 }
 
 // Full parse: intent + which place is the origin / destination (if marked).
-export function parseUtterance(text, index) {
+export function parseUtterance(text, index, now = null) {
   let t = norm(text);
   const route = index.routeLabels ? findRoute(t, index.routeLabels) : null;
   const mode0 = detectMode(t);
@@ -210,7 +268,14 @@ export function parseUtterance(text, index) {
   if (route && (intent === 'next' || intent === 'plan')) intent = 'route';
   // "bus number 999X": clearly a bus number, just not one we know.
   const badRoute = !route && t.match(/\b(?:bus|route|number|no)\s+([a-z]{0,2}\d{1,3}[a-z]{0,3}\d{0,2})\b(?!\s*(stops?|minutes?|mins?))/);
-  const out = { text: t, intent, route: route?.label ?? null, routeUnknown: badRoute ? badRoute[1].toUpperCase() : null, mode: route ? 'bus' : mode0, origin: null, destination: null, unmarked: [], matches, unknown: null };
+  const out = { text: t, intent, route: route?.label ?? null, routeUnknown: badRoute ? badRoute[1].toUpperCase() : null, mode: route ? 'bus' : mode0, origin: null, destination: null, unmarked: [], matches, unknown: null,
+    pref: detectPref(t), when: now == null ? null : detectWhen(t, now), outside: null, offTopic: false };
+  // Words that matched no Chennai place but name another city: "bus to Bangalore".
+  const free = tokens.filter((_, i) => !matches.some(m => i >= m.start && i < m.end));
+  const pairs = free.slice(1).map((w, i) => `${free[i]} ${w}`);
+  out.outside = [...pairs, ...free].find(w => OUTSIDE.has(w)) ?? null;
+  if (out.outside) out.outside = out.outside.replace(/\b[a-z]/g, c => c.toUpperCase());
+  out.offTopic = intent === 'next' && !matches.length && !route && !badRoute && (OFF_TOPIC.test(t) || (!TRAVEL.test(t) && free.length > 4));
   for (const m of matches) {
     const before = tokens[m.start - 1], before2 = tokens[m.start - 2], after = tokens[m.end];
     const slot = ORIGIN_BEFORE.has(before) || ORIGIN_BEFORE.has(before2) && !DEST_BEFORE.has(before) || ORIGIN_AFTER.has(after) ? 'origin'

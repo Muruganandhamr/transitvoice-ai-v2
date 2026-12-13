@@ -321,3 +321,32 @@ h1, h2, h3, p { margin: 0; }
 .other .clip { flex: 1 1 auto; }
 .result .clip { flex: 1 1 auto; }
 .other > span:nth-of-type(1) { white-space: nowrap; }
+
+/* v2.4: review fixes */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* What the app understood, right above the answer */
+.understood {
+  width: 100%;
+  display: flex; flex-wrap: wrap; align-items: center; gap: .35em .5em; margin: 0 0 .7em;
+  padding: .55em .75em; border-radius: var(--radius-md); background: var(--surface); border: 2px solid var(--line); font-size: .95em;
+}
+.u-label { color: var(--muted); font-size: .85em; font-weight: 700; }
+.u-trip { font-weight: 400; }
+.u-missing { color: var(--danger); font-weight: 700; }
+.u-tag { padding: .1em .55em; border-radius: 999px; background: var(--ink); color: #fff; font-size: .85em; font-weight: 700; }
+/* Timetable label inside the board, where people look */
+.board-sched { margin-top: .5em; font-size: .8em; color: #c9d3dd; font-weight: 700; letter-spacing: .01em; }
+.board:focus { outline: 3px solid var(--focus); outline-offset: 3px; }
+.board:focus:not(:focus-visible) { outline: none; }
+.question:focus, .reminder p:focus { outline: none; }
+/* "Hear again" is a real button now (48px target), still in the board's corner */
+.board-replay {
+  position: absolute; right: 8px; bottom: 8px; width: 48px; height: 48px; padding: 12px; border: 0; border-radius: 12px;
+  background: transparent; color: #c9d3dd; display: grid; place-items: center;
+}
+.board-replay:focus-visible { outline: 3px solid var(--led); }
+.board { padding-bottom: 1.4em; }
+.board { cursor: pointer; }
+.heard { min-height: 48px; }
+.reminder .dim { color: var(--muted); font-weight: 400; }
+.mic.blocked { background: #5b6672; color: #fff; }
