@@ -1,0 +1,321 @@
+// Builds public/data/network.json from the ChennaiGTFS unified feed.
+//
+//   npm run data:fetch   downloads and unpacks the feed into .gtfs/
+//   npm run data:build   runs this script
+//
+// The output is small enough for the browser (no server needed) because every GTFS route
+// pattern (same stops, same timing between stops) is stored once, with only its start times.
+// Data: ChennaiGTFS by Ungal Soththu (github.com/ungalsoththu/ChennaiGTFS), ODbL/PDDL.
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const FEED = process.argv[2] || join(ROOT, '.gtfs');
+const OUT = join(ROOT, 'public', 'data', 'network.json');
+if (!existsSync(join(FEED, 'stops.txt'))) {
+  console.error(`No GTFS feed in ${FEED}. Run "npm run data:fetch" first.`);
+  process.exit(1);
+}
+
+// ---------- CSV (RFC 4180, quoted fields allowed) ----------
+function* csv(file) {
+  const text = readFileSync(join(FEED, file), 'utf8').replace(/^﻿/, '');
+  let i = 0, header = null;
+  const n = text.length;
+  while (i < n) {
+    const row = [];
+    let field = '', q = false;
+    for (; i < n; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; }
+        else field += c;
+      } else if (c === '"') q = true;
+      else if (c === ',') { row.push(field); field = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; i++; break; }
+      else field += c;
+    }
+    row.push(field);
+    if (row.length === 1 && row[0] === '') continue;
+    if (!header) { header = row.map(h => h.trim()); continue; }
+    const o = {};
+    header.forEach((h, k) => { o[h] = (row[k] ?? '').trim(); });
+    yield o;
+  }
+}
+
+const toMin = t => { const [h, m, s] = t.split(':').map(Number); return h * 60 + m + (s || 0) / 60; };
+const km = (a, b) => Math.hypot((a.lat - b.lat) * 111.2, (a.lng - b.lng) * 108.1);
+const key = s => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+// "GUINDY" -> "Guindy", "CHENNAI BEACH JN." -> "Chennai Beach Jn.", but keep "Mgr", "T. Nagar" as they are.
+function tidy(name) {
+  let s = name.replace(/\s+/g, ' ').trim().replace(/\s*\((depot|bus stand|terminus|bus terminus)\)/i, ' $1');
+  s = s.replace(/PURATCHI THALAIVAR DR\.?\s*M\.?\s*G\.?\s*RAMACHANDRAN/i, 'MGR')
+       .replace(/PURATCHI THALAIVI DR\.?\s*J\.?\s*JAYALALITHAA/i, '');
+  if (s === s.toUpperCase()) s = s.toLowerCase().replace(/(^|[\s.(/-])([a-z])/g, (_, a, b) => a + b.toUpperCase());
+  s = s.replace(/\bMgr\b/g, 'MGR').replace(/\bCmbt\b/g, 'CMBT').replace(/\bIit\b/g, 'IIT').replace(/\s+/g, ' ').trim();
+  return s;
+}
+
+// Short, everyday names for the screen and for speech. The full official name stays searchable.
+const SHORT = {
+  'thiyagarayanagar terminus': 'T. Nagar Bus Stand', 'island ground terminus': 'Island Grounds',
+  'thirusoolam national airport': 'Tirusulam Airport', 'meeanambakkam international airport': 'Airport',
+  'chennai park town': 'Park Town', 'arignar anna alandur metro': 'Alandur Metro', 'mgr central metro': 'Central Metro',
+  'st thomas mount metro': 'St. Thomas Mount Metro', 'anna square bus terminus one': 'Anna Square',
+  'all india radio light house': 'Light House', 'mangalapuram near perambur': 'Mangalapuram'
+};
+const TYPO = [[/Perungalatgur/g, 'Perungalathur'], [/Saiadapet/g, 'Saidapet'], [/Vellacherry/g, 'Velachery'], [/Pearmbur/g, 'Perambur'], [/Aynavaram/g, 'Ayanavaram']];
+function shortName(full) {
+  let s = full;
+  for (const [re, to] of TYPO) s = s.replace(re, to);
+  const k = s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  if (SHORT[k]) return SHORT[k];
+  s = s.split(/\s+Or\s+|\s*\/\s*/)[0];                         // "Concorde Or Chellammal College" -> "Concorde"
+  s = s.replace(/^M\.?\s?G\.?\s?R\.?\s*(?=Koyambedu|Central)/i, '') // "M.G.R.Koyambedu" -> "Koyambedu"
+       .replace(/^MGR\s+(?=Central)/, '')
+       .replace(/\s+(Bus\s+Terminus|B\.\s?T\.?|Terminus)(\s+one)?$/i, ' Bus Stand')
+       .replace(/\s+Railway Station$/i, ' Station')
+       .replace(/\s+-\s+.*$/, '')
+       .replace(/\s*\([^)]*\)\s*/g, ' ')                          // "2nd Main Road (Kaliyappa Hospital)"
+       .replace(/'S\b/g, "'s")
+       .replace(/\b([b-df-hj-np-tv-z]{2,4})\b/gi, w => w.toUpperCase()) // Bsnl, Mmda, Kk -> BSNL, MMDA, KK
+       .replace(/\bKK Nagar\b/, 'K.K. Nagar').replace(/\bSt\.?\s*Thomas/i, 'St. Thomas')
+       .replace(/\s+/g, ' ').trim();
+  return s || full;
+}
+
+// ---------- read feed ----------
+const stopsRaw = new Map();
+for (const s of csv('stops.txt')) stopsRaw.set(s.stop_id, s);
+const routesRaw = new Map();
+for (const r of csv('routes.txt')) routesRaw.set(r.route_id, r);
+const trips = new Map();
+for (const t of csv('trips.txt')) trips.set(t.trip_id, t);
+const calendar = new Map();
+for (const c of csv('calendar.txt')) {
+  const mask = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+    .map((d, i) => (c[d] === '1' ? 1 << i : 0)).reduce((a, b) => a | b, 0);
+  calendar.set(c.service_id, mask);
+}
+
+const modeOf = r => (r.route_id.startsWith('CMRL') ? 'metro' : r.route_id.startsWith('SRR') ? 'train' : 'bus');
+
+// ---------- stop groups ----------
+// Rail: one group per station (platform stops share a parent). Bus: same name within 500 m
+// (one stop on each side of the road) becomes one group.
+const stationOf = id => {
+  const s = stopsRaw.get(id);
+  if (!s) return id;
+  return s.parent_station && stopsRaw.has(s.parent_station) ? s.parent_station : id;
+};
+const usedStops = new Set();
+const tripStops = new Map();
+console.log('Reading stop_times.txt…');
+for (const st of csv('stop_times.txt')) {
+  const t = st.departure_time || st.arrival_time;
+  if (!t || !trips.has(st.trip_id)) continue;
+  usedStops.add(st.stop_id);
+  let list = tripStops.get(st.trip_id);
+  if (!list) tripStops.set(st.trip_id, (list = []));
+  list.push([Number(st.stop_sequence), st.stop_id, toMin(t)]);
+}
+
+const groups = []; // {name, lat, lng, mode, members:Set}
+const groupOfStop = new Map();
+const byName = new Map(); // bus name key -> [group]
+const stationGroup = new Map();
+for (const id of usedStops) {
+  const s = stopsRaw.get(id);
+  if (!s) continue;
+  const mode = id.startsWith('CMRL') ? 'metro' : id.startsWith('SRR') ? 'train' : 'bus';
+  if (mode !== 'bus') {
+    const st = stationOf(id);
+    let g = stationGroup.get(st);
+    if (!g) {
+      const p = stopsRaw.get(st);
+      g = { full: tidy(p.stop_name), lat: +p.stop_lat, lng: +p.stop_lon, mode, members: [] };
+      stationGroup.set(st, g); groups.push(g);
+    }
+    g.members.push(id); groupOfStop.set(id, g);
+    continue;
+  }
+  const pt = { lat: +s.stop_lat, lng: +s.stop_lon };
+  const k = key(s.stop_name);
+  const list = byName.get(k) || [];
+  let g = list.find(x => km(x, pt) < 0.5);
+  if (!g) {
+    g = { full: tidy(s.stop_name), lat: pt.lat, lng: pt.lng, mode, members: [] };
+    list.push(g); byName.set(k, list); groups.push(g);
+  } else {
+    const n = g.members.length;
+    g.lat = (g.lat * n + pt.lat) / (n + 1); g.lng = (g.lng * n + pt.lng) / (n + 1);
+  }
+  g.members.push(id); groupOfStop.set(id, g);
+}
+// Rail and metro names: add what people say ("Guindy" station vs "Guindy" bus stop stay separate groups).
+for (const g of groups) {
+  if (g.mode === 'metro' && !/metro/i.test(g.full)) g.full = `${g.full} Metro`;
+  if (g.mode === 'train') g.full = g.full.replace(/\s+Jn\.?$/i, '').replace(/\s+Suburban$/i, '');
+  for (const [re, to] of TYPO) g.full = g.full.replace(re, to);
+  g.full = g.full.replace(/\bKk Nagar\b/, 'K.K. Nagar').replace(/'S\b/g, "'s");
+  g.name = shortName(g.full);
+}
+groups.sort((a, b) => a.name.localeCompare(b.name) || a.lat - b.lat);
+const ids = new Map();
+groups.forEach((g, i) => {
+  g.i = i;
+  let id = slug(g.name) + (g.mode === 'train' ? '-station' : '');
+  if (ids.has(id)) { let n = 2; while (ids.has(`${id}-${n}`)) n++; id = `${id}-${n}`; }
+  ids.set(id, true); g.id = id;
+});
+
+// ---------- route labels ----------
+// Bus: the number on the board ("21G"). Train: the destination code station boards show ("TBM").
+// Metro: the line colour, worked out from the stations it serves.
+const BLUE = ['wimco', 'tollgate', 'tondiarpet', 'washermenpet', 'mannadi', 'high court', 'government estate', 'lic',
+  'thousand lights', 'dms', 'teynampet', 'nandanam', 'little mount', 'nanganallur', 'meenambakkam', 'airport', 'thiruvotriyur', 'kaladipet'];
+const GREEN = ['egmore', 'nehru park', 'kilpauk', 'pachaiyappa', 'shenoy', 'anna nagar', 'thirumangalam', 'koyambedu',
+  'cmbt', 'arumbakkam', 'vadapalani', 'ashok nagar', 'ekkattuthangal', 'st thomas'];
+function routeLabel(r, gs) {
+  const mode = modeOf(r);
+  // Variant codes after the number ("47A R", "570 CT2") aren't on the bus board, so drop them.
+  if (mode === 'bus') return (r.route_short_name || r.route_long_name || '?').trim().replace(/\s+(r|re|ct|cut|c)\d*$/i, '').toUpperCase();
+  if (mode === 'train') return ((r.route_long_name || '').split('-').pop() || r.route_short_name).trim().toUpperCase();
+  const names = gs.map(i => key(groups[i].full));
+  const blue = names.some(n => BLUE.some(b => n.includes(b))), green = names.some(n => GREEN.some(g => n.includes(g)));
+  return blue && green ? 'Green–Blue' : blue ? 'Blue' : 'Green';
+}
+
+// ---------- route patterns ----------
+const routeList = [];
+const routeIdx = new Map();
+const serviceList = [];
+const serviceIdx = new Map();
+const patterns = new Map();
+for (const [tripId, list] of tripStops) {
+  const t = trips.get(tripId);
+  const r = routesRaw.get(t.route_id);
+  const mask = calendar.get(t.service_id);
+  if (!r || !mask) continue; // unknown or never-running service (e.g. test rows) is skipped
+  list.sort((a, b) => a[0] - b[0]);
+  // Some trips roll past midnight as "00:05" instead of "24:05": keep times increasing.
+  for (let k = 1, add = 0; k < list.length; k++) {
+    if (list[k][2] + add < list[k - 1][2] - 600) add += 1440;
+    list[k][2] += add;
+  }
+  const gs = list.map(x => groupOfStop.get(x[1])?.i);
+  if (gs.some(x => x == null)) continue;
+  const start = list[0][2];
+  const offs = list.map(x => Math.round(x[2] - start));
+  const plats = list.map(x => stopsRaw.get(x[1])?.platform_code || '');
+  const pk = `${t.route_id}|${gs.join(',')}|${offs.join(',')}|${plats.join(',')}`;
+  if (!routeIdx.has(t.route_id) || modeOf(r) === 'metro') {
+    const label = routeLabel(r, gs);
+    const rk = `${t.route_id}|${label}`;
+    if (routeIdx.has(rk)) { routeIdx.set(t.route_id, routeIdx.get(rk)); } else {
+    routeIdx.set(rk, routeList.length);
+    routeIdx.set(t.route_id, routeList.length);
+    routeList.push([label, modeOf(r)]);
+  } }
+  if (!serviceIdx.has(mask)) { serviceIdx.set(mask, serviceList.length); serviceList.push(mask); }
+  let p = patterns.get(pk);
+  if (!p) patterns.set(pk, (p = { r: routeIdx.get(t.route_id), s: gs, o: offs, p: plats, t: [] }));
+  p.t.push([Math.round(start), serviceIdx.get(mask)]);
+}
+const patOut = [];
+for (const p of patterns.values()) {
+  p.t.sort((a, b) => a[0] - b[0]);
+  const one = p.t.every(x => x[1] === p.t[0][1]);
+  const out = { r: p.r, s: p.s, o: p.o, t: p.t.map(x => x[0]) };
+  out.v = one ? p.t[0][1] : p.t.map(x => x[1]);
+  if (p.p.some(Boolean)) out.p = p.p;
+  patOut.push(out);
+}
+
+// ---------- footpaths (walk between nearby groups, e.g. bus stop <-> station) ----------
+const cell = g => `${Math.floor(g.lat / 0.005)},${Math.floor(g.lng / 0.005)}`;
+const grid = new Map();
+for (const g of groups) { const c = cell(g); (grid.get(c) || grid.set(c, []).get(c)).push(g); }
+const walks = groups.map(g => {
+  const [a, b] = cell(g).split(',').map(Number);
+  const near = [];
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    for (const h of grid.get(`${a + i},${b + j}`) || []) {
+      if (h === g) continue;
+      const d = km(g, h);
+      if (d <= 0.45) near.push([h.i, Math.max(1, Math.round(d * 1.3 / 4.5 * 60))]);
+    }
+  }
+  return near.sort((x, y) => x[1] - y[1]).slice(0, 8).flat();
+});
+
+// ---------- metro fares (zone based) ----------
+const fareAmt = new Map();
+for (const f of csv('fare_attributes.txt')) fareAmt.set(f.fare_id, Number(f.price));
+const zoneGroup = new Map();
+for (const [id, s] of stopsRaw) if (s.zone_id && groupOfStop.has(id)) zoneGroup.set(s.zone_id, groupOfStop.get(id).i);
+for (const [id, s] of stopsRaw) {
+  if (!s.zone_id || zoneGroup.has(s.zone_id)) continue;
+  const child = [...groupOfStop.keys()].find(k => stationOf(k) === id || stopsRaw.get(k)?.parent_station === id);
+  if (child) zoneGroup.set(s.zone_id, groupOfStop.get(child).i);
+}
+const fares = {};
+for (const f of csv('fare_rules.txt')) {
+  const a = zoneGroup.get(f.origin_id), b = zoneGroup.get(f.destination_id);
+  if (a == null || b == null || !fareAmt.has(f.fare_id)) continue;
+  fares[`${a}-${b}`] = fareAmt.get(f.fare_id);
+}
+
+// ---------- areas and landmarks ----------
+const placesSrc = JSON.parse(readFileSync(join(ROOT, 'data', 'places.json'), 'utf8')).places;
+const places = [];
+const warnings = [];
+for (const pl of placesSrc) {
+  const pats = pl.anchors.map(a => key(a));
+  const hits = groups.filter(g => pats.some(p => (` ${key(g.full)} `).includes(` ${p} `) || key(g.full).replace(/ /g, '').includes(p.replace(/ /g, ''))));
+  if (!hits.length) { warnings.push(`No stops found for ${pl.kind} "${pl.name}" (anchors: ${pl.anchors.join(', ')})`); continue; }
+  // Middle of the anchor stops, ignoring far-away namesakes (median, then drop outliers).
+  const med = arr => arr.slice().sort((a, b) => a - b)[Math.floor(arr.length / 2)];
+  let c = { lat: med(hits.map(h => h.lat)), lng: med(hits.map(h => h.lng)) };
+  const core = hits.filter(h => km(h, c) < 3);
+  c = { lat: core.reduce((s, h) => s + h.lat, 0) / core.length, lng: core.reduce((s, h) => s + h.lng, 0) / core.length };
+  // A corridor (OMR, ECR) is every stop along it, not a circle around its middle.
+  const members = pl.corridor ? hits.map(g => g.i) : groups.filter(g => km(g, c) <= pl.radius || core.includes(g)).map(g => g.i);
+  places.push({
+    id: slug(pl.name), name: pl.name, ta: pl.ta, kind: pl.kind, aliases: pl.aliases,
+    lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5), stops: members
+  });
+}
+
+// ---------- write ----------
+const network = {
+  meta: {
+    city: 'Chennai',
+    source: 'ChennaiGTFS v0.2.0 by Ungal Soththu (MTC, CMRL, Southern Railway suburban)',
+    sourceUrl: 'https://github.com/ungalsoththu/ChennaiGTFS',
+    license: 'ODbL / PDDL',
+    built: new Date().toISOString().slice(0, 10),
+    live: false
+  },
+  services: serviceList,
+  routes: routeList,
+  stops: groups.map(g => {
+    const row = [g.id, g.name, +g.lat.toFixed(5), +g.lng.toFixed(5), g.mode];
+    if (g.full !== g.name) row.push(g.full);
+    return row;
+  }),
+  patterns: patOut,
+  walks,
+  fares,
+  places
+};
+mkdirSync(dirname(OUT), { recursive: true });
+writeFileSync(OUT, JSON.stringify(network));
+const size = (readFileSync(OUT).length / 1e6).toFixed(2);
+console.log(`Wrote ${OUT} (${size} MB): ${groups.length} stops, ${routeList.length} routes, ${patOut.length} patterns, ` +
+  `${patOut.reduce((s, p) => s + p.t.length, 0)} trips, ${places.length} areas and landmarks, ${Object.keys(fares).length} metro fares.`);
+for (const w of warnings) console.warn('  ! ' + w);

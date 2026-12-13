@@ -1,0 +1,235 @@
+// Intent + place parsing. Pure functions, no browser APIs, easy to unit test.
+
+export const norm = (s = '') =>
+  s.toLowerCase().replace(/[.,!?'"’()]/g, ' ').replace(/\s+/g, ' ').trim();
+
+// Tamil words we understand (romanised), mapped to what they mean.
+export const TAMIL_LEXICON = {
+  eppo: 'when', varum: 'will come', enga: 'where', entha: 'which',
+  poga: 'to go', irundhu: 'from', aam: 'yes', ama: 'yes', sari: 'yes',
+  illa: 'no', illai: 'no', venam: 'no', nyabagam: 'remind', nandri: 'thank you',
+  eppadi: 'how', nadaimedai: 'platform', kadaisi: 'last'
+};
+
+const WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, irandu: 2, moonu: 3 };
+export const SKIP = new Set(['to', 'the', 'bus', 'next', 'when', 'from', 'for', 'at', 'in', 'near', 'train',
+  'which', 'platform', 'how', 'do', 'go', 'get', 'me', 'remind', 'stops', 'stop', 'away', 'is', 'my', 'i', 'said',
+  'eppo', 'varum', 'enga', 'entha', 'poga', 'yes', 'no', 'illa', 'sari', 'please', 'will', 'can', 'what', 'time',
+  'metro', 'local', 'reach', 'take', 'should', 'there', 'going', 'want', 'need', 'help', 'thanks', 'nandri', 'eppadi',
+  'last', 'first', 'a', 'an', 'of', 'and', 'it', 'its', 'when', 'leave', 'leaves', 'come', 'comes', 'coming', 'arrive',
+  'irundhu', 'kadaisi', 'one', 'ok', 'okay', 'tell', 'show', 'today', 'tonight', 'now', 'this', 'that', 'way', 'route',
+  'mean', 'meant', 'not', 'wrong', 'um', 'uh', 'hey', 'hi', 'hello', 'sir', 'madam', 'enna', 'number', 'timing', 'timings',
+  'fare', 'ticket', 'price', 'cost', 'costs', 'much', 'evlo', 'evvalavu', 'kattanam', 'rate', 'charge', 'does', 'going', 'am',
+  'get', 'reach', 'where', 'bus', 'buses', 'trains', 'about', 'like', 'just', 'still', 'running', 'run', 'runs', 'available']);
+// Tamil particles that attach to a place ("Mylapore ku", "Adyar la irundhu"); never part of the name.
+const PARTICLES = new Set(['ku', 'kku', 'poga', 'pogum', 'poganum', 'irundhu', 'lerndhu', 'la', 'le', 'ki']);
+// Words that are never a place on their own ("nagar", "road").
+const GENERIC = new Set(['nagar', 'road', 'main road', 'street', 'station', 'bus stand', 'bus stop', 'depot', 'terminus',
+  'junction', 'signal', 'colony', 'school', 'college', 'temple', 'church', 'hospital', 'market', 'salai', 'puram', 'pet',
+  'bus station', 'railway station', 'metro station', 'post office', 'police station', 'new', 'old', 'east', 'west', 'north', 'south']);
+
+// Sound-alike key: Chennai place names are spelt many ways (Thiruvanmiyur / Tiruvanmiyur,
+// Nungambakkam / Nungambakam, T. Nagar / Tnagar). Speech engines add their own spellings.
+export function pkey(s = '') {
+  return norm(s).replace(/&/g, 'and').replace(/[^a-z0-9]/g, '')
+    .replace(/zh/g, 'l').replace(/([tdbpkg])h/g, '$1').replace(/sh/g, 's').replace(/ch/g, 'c')
+    .replace(/w/g, 'v').replace(/ee|ie/g, 'i').replace(/oo|ou/g, 'u').replace(/aa/g, 'a').replace(/y/g, 'i')
+    .replace(/q/g, 'k').replace(/z/g, 's')
+    .replace(/(.)\1+/g, '$1');
+}
+
+export function lev(a, b) {
+  const m = a.length, n = b.length;
+  if (!m || !n) return Math.max(m, n);
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[n];
+}
+export const sim = (a, b) => 1 - lev(a, b) / Math.max(a.length, b.length, 1);
+
+const km = (a, b) => Math.hypot((a.lat - b.lat) * 111.2, (a.lng - b.lng) * 108.1);
+
+// Search index over areas, landmarks and every stop group.
+export function buildPlaceIndex(net) {
+  const entries = [];
+  for (const p of net.places) entries.push({ ref: p.ref, kind: p.kind, name: p.name, lat: p.lat, lng: p.lng, names: [p.name, ...p.aliases] });
+  for (const s of net.stops) {
+    // Short name first; the official name and each half of "X Or Y" names stay searchable.
+    const names = [s.name, ...new Set([s.full, ...s.full.split(/\s+Or\s+/)])].filter((n, k, a) => a.indexOf(n) === k);
+    if (s.mode === 'train') {
+      names.push(`${s.name} station`, `${s.name} railway station`);
+      if (/^chennai /i.test(s.name)) names.push(s.name.replace(/^chennai /i, ''), `${s.name.replace(/^chennai /i, '')} station`); // "Beach", "Egmore"
+    }
+    if (s.mode === 'metro') { const bare = s.name.replace(/\s*metro$/i, ''); names.push(`${bare} metro station`, bare); }
+    entries.push({ ref: `s:${s.id}`, g: s.i, kind: 'stop', mode: s.mode, name: s.name, full: s.full, lat: s.lat, lng: s.lng, names });
+  }
+  const exact = new Map();
+  const byLen = new Map();
+  for (const e of entries) {
+    for (const n of e.names) {
+      const k = pkey(n);
+      if (norm(n).replace(/[^a-z0-9]/g, '').length < 3 || k.length < 2) continue;
+      (exact.get(k) || exact.set(k, []).get(k)).push(e);
+      (byLen.get(k.length) || byLen.set(k.length, []).get(k.length)).push([k, e]);
+    }
+  }
+  const routeLabels = new Set(net.patterns.filter(p => p.mode === 'bus').map(p => p.label));
+  return { entries, exact, byLen, routeLabels };
+}
+
+// Turn the entries that matched one phrase into place refs. Areas and landmarks win over single
+// stops. Same-named stops close together become one place; far-apart namesakes stay separate
+// so the dialog can ask which one.
+function toRefs(cands) {
+  const places = cands.filter(c => c.kind !== 'stop');
+  const seen = new Set();
+  if (places.length) return places.filter(c => !seen.has(c.ref) && seen.add(c.ref)).map(c => ({ ref: c.ref, name: c.name, lat: c.lat, lng: c.lng }));
+  const clusters = [];
+  for (const c of cands) {
+    if (seen.has(c.ref)) continue;
+    seen.add(c.ref);
+    const cl = clusters.find(x => km(x, c) < 2);
+    if (cl) cl.items.push(c); else clusters.push({ lat: c.lat, lng: c.lng, items: [c] });
+  }
+  return clusters.map(cl => ({
+    ref: cl.items.length === 1 ? cl.items[0].ref : `m:${cl.items.map(x => x.g).join(',')}`,
+    name: cl.items[0].name, lat: cl.lat, lng: cl.lng
+  }));
+}
+
+// Find places mentioned in an utterance. Longest phrases first; exact sound-alike matches
+// first, then close spellings. Each match has a score: 1 = exact, lower = a guess to confirm.
+export function findPlaces(text, index, { threshold = 0.8, mode = null } = {}) {
+  const tokens = norm(text).split(' ').filter(Boolean);
+  const claimed = Array(tokens.length).fill(false);
+  const found = [];
+  for (let size = Math.min(5, tokens.length); size >= 1; size--) {
+    for (let i = 0; i + size <= tokens.length; i++) {
+      if (claimed.slice(i, i + size).some(Boolean)) continue;
+      const words = tokens.slice(i, i + size);
+      if (SKIP.has(words[0]) || SKIP.has(words[size - 1]) || PARTICLES.has(words[0]) || PARTICLES.has(words[size - 1])) continue;
+      const phrase = words.join(' ');
+      if (GENERIC.has(phrase)) continue;
+      const k = pkey(phrase);
+      if (phrase.replace(/[^a-z0-9]/g, '').length < 3 || k.length < 2) continue;
+      let cands = index.exact.get(k), score = 1;
+      if (!cands && size <= 4 && k.length >= 4) {
+        let best = 0, list = [];
+        for (let L = k.length - 2; L <= k.length + 2; L++) {
+          for (const [key, e] of index.byLen.get(L) || []) {
+            if (key[0] !== k[0]) continue; // first sound almost always survives speech-to-text
+            const s = sim(k, key);
+            if (s > best + 0.03) { best = s; list = [e]; } else if (s >= best - 0.03 && s >= threshold) list.push(e);
+          }
+        }
+        if (best >= threshold) { cands = list.filter((e, n, a) => a.indexOf(e) === n); score = best; }
+      }
+      if (!cands) continue;
+      // "Next train to Beach": prefer the station over Marina Beach when a train or metro was asked for.
+      if (mode && mode !== 'bus') { const same = cands.filter(c => c.mode === mode); if (same.length) cands = same; }
+      for (let q = i; q < i + size; q++) claimed[q] = true;
+      found.push({ start: i, end: i + size, phrase, score, refs: toRefs(cands) });
+    }
+  }
+  return { tokens, matches: found.sort((a, b) => a.start - b.start) };
+}
+
+const ORIGIN_BEFORE = new Set(['from', 'at', 'in', 'near']);
+const DEST_BEFORE = new Set(['to', 'for', 'towards', 'till', 'until']);
+const DEST_AFTER = new Set(['poga', 'pogum', 'poganum', 'kku', 'ku']);
+const ORIGIN_AFTER = new Set(['irundhu', 'lerndhu', 'la']);
+
+export const isYes = t => /^(yes|yeah|yep|yup|ya|aam|aama|ama|sari|ok|okay|correct|right|haan)\b/.test(t);
+export const isNo = t => /^(no|nope|illa|illai|venam|wrong)\b/.test(t);
+
+export function detectIntent(t) {
+  if (/^(start over|cancel|reset|restart)\b/.test(t)) return 'reset';
+  if (/^(thank you|thanks|thank u|nandri|super|ok thanks)\b/.test(t)) return 'thanks';
+  if (/\b(what can (i|you) (say|ask|do)|help me|^help$|how does this work)\b/.test(t)) return 'help';
+  if (/\b(remind|alert|stops? away|nyabagam)\b/.test(t)) return 'remind';
+  if (/\b(platform|nadaimedai)\b/.test(t)) return 'platform';
+  if (/\b(last|kadaisi|final)\b/.test(t)) return 'last';
+  if (/\b(how much|fare|ticket price|ticket cost|cost|price|evlo|evvalavu|kattanam|charge)\b/.test(t)) return 'fare';
+  if (/\b(how (do|can|to) i (go|get|reach)|how to (go|get|reach)|plan|route|eppadi)\b/.test(t)) return 'plan';
+  return 'next'; // "when", "next", "eppo varum", "entha bus" all land here
+}
+
+export function parseStopsAway(t) {
+  const m = t.match(/\b(\d|one|two|three|four|five|irandu|moonu)\b(?=.*\b(stop|stops)\b)/);
+  if (!m) return 2;
+  return Number(m[1]) || WORDS[m[1]] || 2;
+}
+
+// Which kind of vehicle the person asked for, if any ("next metro to Airport").
+export function detectMode(t) {
+  if (/\bmetro\b/.test(t)) return 'metro';
+  if (/\b(train|local|railway|rail|electric train)\b/.test(t)) return 'train';
+  if (/\bbus\b/.test(t)) return 'bus';
+  return null;
+}
+
+// The words after "to" / "from" that didn't match any place, e.g. "Velacheri Nagar Extension".
+function unknownAfter(tokens, matches, markers) {
+  for (let i = 0; i < tokens.length; i++) {
+    if (!markers.has(tokens[i])) continue;
+    if (matches.some(m => m.start === i + 1)) continue;
+    const words = [];
+    for (let j = i + 1; j < tokens.length && !SKIP.has(tokens[j]) && !PARTICLES.has(tokens[j]) && words.length < 4; j++) words.push(tokens[j]);
+    if (words.length && words.join(' ').length >= 3) return words.join(' ');
+  }
+  return null;
+}
+
+// A bus number in the question: "when does 21G come", "bus 19 to Guindy", "A47 eppo varum".
+// Letters-and-digits labels count anywhere; a plain number only next to "bus", "route" or "number".
+export function findRoute(t, labels) {
+  for (const m of t.matchAll(/\b([a-z]{0,2}\d{1,3}[a-z]{0,3}\d{0,2})\b/g)) {
+    const raw = m[1], up = raw.toUpperCase();
+    if (!labels.has(up)) continue;
+    const after = t.slice(m.index + raw.length);
+    if (/^\s*(stops?|minutes?|mins?|am|pm|km|rupees?)\b/.test(after)) continue;
+    const before = t.slice(0, m.index);
+    if (/^\d+$/.test(raw) && !/\b(bus|route|number|no)\s*$/.test(before) && !/^\s*(bus|number)\b/.test(after)) continue;
+    return { label: up, raw };
+  }
+  return null;
+}
+
+// Full parse: intent + which place is the origin / destination (if marked).
+export function parseUtterance(text, index) {
+  let t = norm(text);
+  const route = index.routeLabels ? findRoute(t, index.routeLabels) : null;
+  const mode0 = detectMode(t);
+  const placeText = route ? t.replace(new RegExp(`\\b${route.raw}\\b`), ' ').replace(/\s+/g, ' ') : t;
+  const { tokens, matches } = findPlaces(placeText, index, { mode: mode0 });
+  let intent = detectIntent(t);
+  if (route && (intent === 'next' || intent === 'plan')) intent = 'route';
+  // "bus number 999X": clearly a bus number, just not one we know.
+  const badRoute = !route && t.match(/\b(?:bus|route|number|no)\s+([a-z]{0,2}\d{1,3}[a-z]{0,3}\d{0,2})\b(?!\s*(stops?|minutes?|mins?))/);
+  const out = { text: t, intent, route: route?.label ?? null, routeUnknown: badRoute ? badRoute[1].toUpperCase() : null, mode: route ? 'bus' : mode0, origin: null, destination: null, unmarked: [], matches, unknown: null };
+  for (const m of matches) {
+    const before = tokens[m.start - 1], before2 = tokens[m.start - 2], after = tokens[m.end];
+    const slot = ORIGIN_BEFORE.has(before) || ORIGIN_BEFORE.has(before2) && !DEST_BEFORE.has(before) || ORIGIN_AFTER.has(after) ? 'origin'
+      : DEST_BEFORE.has(before) || DEST_BEFORE.has(before2) || DEST_AFTER.has(after) ? 'destination' : null;
+    if (slot) out[slot] = m; else out.unmarked.push(m);
+  }
+  for (const m of out.unmarked) {
+    if (!out.destination) out.destination = m;
+    else if (!out.origin) out.origin = m;
+  }
+  const unk = unknownAfter(tokens, matches, new Set([...DEST_BEFORE, 'from']));
+  if (unk && !matches.some(m => unk.includes(m.phrase))) out.unknown = unk;
+  if (!matches.length && !out.unknown) {
+    // "Velachery poga" style, or a bare name we don't know.
+    const words = tokens.filter(w => !SKIP.has(w) && !PARTICLES.has(w) && !DEST_AFTER.has(w) && !ORIGIN_AFTER.has(w));
+    if (words.length && words.length <= 4 && words.join('').length >= 4 && out.intent === 'next') out.unknown = words.join(' ');
+  }
+  return out;
+}
+
+// A match becomes a slot value: one ref, or an array of refs when it's ambiguous.
+export const slotValue = m => (m.refs.length === 1 ? m.refs[0].ref : m.refs.map(r => r.ref));

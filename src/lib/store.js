@@ -1,0 +1,24 @@
+// Tiny persistence for settings and recent trips. Falls back to memory if storage is blocked.
+const KEY = 'transitvoice.v1';
+const mem = {};
+
+function read() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return mem; }
+}
+function write(obj) {
+  try { localStorage.setItem(KEY, JSON.stringify(obj)); } catch { Object.assign(mem, obj); }
+}
+
+export const DEFAULT_PREFS = { textSize: 'large', rate: 'normal', tamil: false, speakTamil: false, origin: null };
+
+export const loadPrefs = () => ({ ...DEFAULT_PREFS, ...(read().prefs || {}) });
+export const savePrefs = prefs => write({ ...read(), prefs });
+
+export const loadRecents = () => read().recents || [];
+export function addRecent(trip) {
+  if (!trip?.from || !trip?.to || trip.from === trip.to) return loadRecents();
+  const key = `${trip.from}>${trip.to}`;
+  const list = [trip, ...loadRecents().filter(t => `${t.from}>${t.to}` !== key)].slice(0, 3);
+  write({ ...read(), recents: list });
+  return list;
+}

@@ -1,0 +1,276 @@
+// Reply builder: turns trip results into
+//   speech -> one or two short English sentences (spoken first)
+//   ta     -> the same message in simple Tamil (caption, and spoken if a Tamil voice exists)
+//   card   -> structured data the UI draws as a big route board
+// Rule: every spoken reply is at most two sentences. No timetables.
+import { stopLabel, stopFull, headsign, clock, metroFare, DAY } from './network.js';
+
+export const roundMin = m => Math.max(1, Math.round(m));
+const mins = m => `${roundMin(m)} ${roundMin(m) === 1 ? 'minute' : 'minutes'}`;
+const MODE_WORD = { bus: 'bus', train: 'train', metro: 'metro' };
+const MODE_PLURAL = { bus: 'buses', train: 'trains', metro: 'metro trains' };
+const taMode = m => ({ bus: 'பேருந்து', train: 'ரயில்', metro: 'மெட்ரோ' }[m] || '');
+const title = s => s.replace(/\b[a-z]/g, c => c.toUpperCase());
+
+// How people say a vehicle: "Bus 19", "The Tambaram train", "The Blue Line metro".
+export function vehicle(net, p, dest = null) {
+  if (p.mode === 'bus') return `Bus ${p.label}`;
+  const end = headsign(net, p).replace(/ station$/, '');
+  const same = dest && (dest.includes(end) || end.includes(dest));
+  if (p.mode === 'train') return same ? 'The train' : `The ${end} train`;
+  return p.label.includes('–') ? `The metro to ${headsign(net, p).replace(/ Metro$/, '')}` : `The ${p.label} Line metro`;
+}
+const vehicleLower = (net, p) => vehicle(net, p).replace(/^The /, 'the ');
+const shortVehicle = (net, p) => (p.mode === 'bus' ? `bus ${p.label}` : vehicleLower(net, p));
+const taPlace = place => place.ta || place.name;
+
+export const POPULAR = ['T. Nagar', 'Guindy', 'Tambaram', 'Koyambedu', 'Chennai Central', 'Velachery', 'Anna Nagar', 'Adyar'];
+
+// Cards show official names (the screen cuts long ones with "…"); speech uses the short names.
+const onScreen = B => B.fullName || B.name;
+const option = (net, o, now) => ({ mode: o.p.mode, id: o.p.label, wait: o.dep - now, ride: o.arr - o.dep, from: stopFull(net, o.from) });
+
+export const R = {
+  welcome: () => ({ speech: '', card: null }),
+  askOrigin: () => ({
+    speech: 'Where are you now? Say an area, a stop or a landmark.',
+    ta: 'நீங்கள் இப்போது எங்கே இருக்கிறீர்கள்?', listen: true, ask: 'origin'
+  }),
+  askDestination: () => ({
+    speech: 'Where do you want to go?',
+    ta: 'எங்கே போக வேண்டும்?', listen: true, ask: 'destination'
+  }),
+  disambiguate: options => ({
+    speech: `Do you mean ${options.map(o => o.label).join(', or ')}?`,
+    ta: `${options.map(o => o.label).join(' அல்லது ')}?`,
+    listen: true, choices: options.map(o => o.label)
+  }),
+  confirm: name => ({
+    speech: `Did you mean ${name}? Say yes or no.`,
+    ta: `${name} என்று சொன்னீர்களா? ஆம் அல்லது இல்லை.`,
+    listen: true, choices: ['Yes', 'No']
+  }),
+  retry: () => ({ speech: 'Okay. Please say it again.', ta: 'சரி. மீண்டும் சொல்லுங்கள்.', listen: true }),
+  notUnderstood: () => ({
+    speech: "Sorry, I didn't catch where you want to go. Please say it again.",
+    ta: 'மன்னிக்கவும், புரியவில்லை. மீண்டும் சொல்லுங்கள்.', listen: true
+  }),
+  // We heard the name fine; it just isn't in our data. Say so, so people don't repeat it louder.
+  unknownPlace: phrase => ({
+    speech: `I don't know a place called ${title(phrase)} yet. Try a nearby area or landmark, or tap one below.`,
+    ta: `${title(phrase)} என்ற இடம் தெரியவில்லை. அருகிலுள்ள பகுதியைச் சொல்லுங்கள்.`,
+    chips: POPULAR, unknown: phrase
+  }),
+  samePlace: () => ({
+    speech: "That's where you are now. Where do you want to go?",
+    ta: 'நீங்கள் ஏற்கனவே அங்கே இருக்கிறீர்கள். எங்கே போக வேண்டும்?', listen: true, ask: 'destination'
+  }),
+  silence: () => ({
+    speech: "I couldn't hear you. Please speak a little closer, or tap a place below.",
+    ta: 'கேட்கவில்லை. மைக் அருகில் பேசுங்கள்.'
+  }),
+  unsupported: () => ({
+    speech: '', error: 'Voice is not available in this browser. Type your question or tap a place. For voice, open this page in Chrome.'
+  }),
+  needRideFirst: () => ({
+    speech: 'Ask me about a bus or train first, then I can alert you.',
+    ta: 'முதலில் ஒரு பேருந்தைப் பற்றிக் கேளுங்கள்.'
+  }),
+  thanks: () => ({ speech: 'You are welcome. Safe journey!', ta: 'நன்றி. பாதுகாப்பான பயணம்!' }),
+  help: () => ({
+    speech: 'Ask me things like: when is the next bus to T. Nagar, or how do I go to Tambaram.',
+    ta: '"தி. நகர் பஸ் எப்போ வரும்?" என்று கேளுங்கள்.',
+    card: { kind: 'help' }
+  }),
+
+  // Next direct ride. `asked` is the mode the person asked for; if we answer with another mode, say so.
+  next(net, best, others, A, B, now, asked) {
+    const p = best.p;
+    const switched = asked && asked !== p.mode;
+    const at = stopLabel(net, best.from);
+    const where = best.walk ? `${at}, a ${best.walk} minute walk,` : at;
+    const sameStop = A.kind === 'stop' && A.name === at;
+    const v = vehicle(net, p, B.name);
+    const first = sameStop
+      ? `${v} to ${B.name} arrives in ${mins(best.dep - now)}.`
+      : `${v} to ${B.name} leaves ${where} in ${mins(best.dep - now)}.`;
+    const speech = switched
+      ? `No direct ${MODE_WORD[asked]} right now. ${first}`
+      : `${first}${best.next != null ? ` The next one is in ${mins(best.next - now)}.` : ''}`;
+    const fare = p.mode === 'metro' ? metroFare(net, best.from, best.to) : null;
+    return {
+      speech,
+      ta: `${taPlace(B)} செல்ல ${p.label} ${taMode(p.mode)} ${roundMin(best.dep - now)} நிமிடத்தில் ${at} வரும்.` +
+        (best.next != null && !switched ? ` அடுத்தது ${roundMin(best.next - now)} நிமிடத்தில்.` : ''),
+      card: {
+        kind: 'next', mode: p.mode, id: p.label, wait: best.dep - now, next: best.next != null ? best.next - now : null,
+        ride: best.arr - best.dep, to: onScreen(B), from: stopFull(net, best.from), walk: best.walk, towards: headsign(net, p, true), fare,
+        platform: p.p?.[best.i] || null, switched: switched ? asked : null,
+        options: others.slice(0, 2).map(o => option(net, o, now))
+      }
+    };
+  },
+
+  plan(net, trip, B, now, asked) {
+    const rides = trip.legs.filter(l => l.mode !== 'walk');
+    const endAt = (l, n) => {
+      const stop = stopLabel(net, l.to);
+      if (n < rides.length - 1 || stop.toLowerCase().includes(B.name.toLowerCase())) return stop;
+      return `${stop}, ${B.kind === 'landmark' ? 'near' : 'in'} ${B.name}`;
+    };
+    const parts = rides.map((l, n) => (n === 0
+      ? `Take ${shortVehicle(net, l.p)} from ${stopLabel(net, l.from)} to ${endAt(l, n)}`
+      : `then ${shortVehicle(net, l.p)} to ${endAt(l, n)}`));
+    const lead = asked && !rides.some(l => l.mode === asked) ? `No direct ${MODE_WORD[asked]} right now. ` : '';
+    // By ear, two steps is the limit. Longer plans: say the first step, the rest is on screen.
+    const full = `${parts.join(', ')}.`;
+    const more = rides.length - 1;
+    const said = rides.length <= 2 && full.length <= 150 ? full
+      : `${parts[0]}. Then ${more} more ${more === 1 ? 'step' : 'steps'}, shown on screen.`;
+    const speech = `${lead}${said} It leaves in ${mins(trip.dep - now)}.`;
+    const fare = rides.every(l => l.mode === 'metro') ? rides.reduce((s, l) => s + (metroFare(net, l.from, l.to) || 0), 0) || null : null;
+    return {
+      speech,
+      ta: `${rides.map(l => `${l.label} ${taMode(l.mode)}`).join(', பிறகு ')} மூலம் ${taPlace(B)} செல்லுங்கள். ${roundMin(trip.dep - now)} நிமிடத்தில் புறப்படும்.`,
+      card: {
+        kind: 'plan', total: trip.arr - now, wait: trip.dep - now, to: onScreen(B), fare, changes: rides.length - 1,
+        legs: trip.legs.map(l => (l.mode === 'walk'
+          ? { mode: 'walk', minutes: l.minutes, to: stopFull(net, l.to) }
+          : { mode: l.mode, id: l.label, from: stopFull(net, l.from), to: stopFull(net, l.to), at: clock(l.dep), platform: l.p.p?.[l.i] || null }))
+      }
+    };
+  },
+
+  platform(net, hit, B, now) {
+    const station = stopLabel(net, hit.station);
+    const v = vehicle(net, hit.p);
+    const lead = hit.distKm > 1.5 ? `The nearest station with this train is ${station}, about ${Math.round(hit.distKm)} km away. `
+      : hit.distKm > 0.4 ? `The nearest station is ${station}. ` : '';
+    const when = hit.distKm > 1.5 ? `at ${clock(hit.dep)}` : `in ${mins(hit.dep - now)}`;
+    const speech = hit.platform
+      ? `${lead}Platform ${hit.platform} for ${vehicleLower(net, hit.p)}, ${when}.`
+      : `${lead}${v} leaves ${when}. The platform isn't listed, so check the board.`;
+    return {
+      speech,
+      ta: hit.platform
+        ? `${taPlace(B)} ரயில்: நடைமேடை ${hit.platform}, ${roundMin(hit.dep - now)} நிமிடத்தில்.`
+        : `${taPlace(B)} ரயில் ${roundMin(hit.dep - now)} நிமிடத்தில். நடைமேடையை பலகையில் பாருங்கள்.`,
+      card: {
+        kind: 'platform', mode: 'train', id: hit.p.label, platform: hit.platform, wait: hit.dep - now,
+        to: onScreen(B), station: stopFull(net, hit.station), towards: headsign(net, hit.p, true), next: hit.next != null ? hit.next - now : null
+      }
+    };
+  },
+
+  // A bus number with no destination: say when it comes, in each direction.
+  routeHere(net, list, A, now) {
+    const [a, b] = list;
+    const at = stopLabel(net, a.from);
+    const where = a.walk > 2 ? `${at}, a ${a.walk} minute walk,` : at;
+    const s1 = `Bus ${a.p.label} towards ${headsign(net, a.p)} leaves ${where} in ${mins(a.dep - now)}.`;
+    const s2 = b ? ` Towards ${headsign(net, b.p)}, in ${mins(b.dep - now)}.` : '';
+    return {
+      speech: s1 + s2,
+      ta: `${a.p.label} பேருந்து ${roundMin(a.dep - now)} நிமிடத்தில் ${at} வரும்.`,
+      card: { kind: 'next', mode: 'bus', id: a.p.label, wait: a.dep - now, next: null, ride: null, to: headsign(net, a.p, true),
+        from: stopFull(net, a.from), walk: a.walk, towards: null, options: list.slice(1, 3).map(o => ({ mode: 'bus', id: o.p.label, towards: headsign(net, o.p, true), wait: o.dep - now, ride: 0, from: stopFull(net, o.from) })) }
+    };
+  },
+  routeNotHere: (label, A, near, net) => ({
+    speech: near && near.d < 15
+      ? `Bus ${label} doesn't stop near ${A.name}. Its closest stop is ${stopLabel(net, near.g)}, about ${Math.max(1, Math.round(near.d))} km away.`
+      : `Bus ${label} doesn't stop near ${A.name} in the next few hours. Ask "next bus to" a place and I'll find one.`,
+    ta: `${label} பேருந்து ${A.ta || A.name} அருகில் இல்லை.`, card: null
+  }),
+  routeUnknown: label => ({
+    speech: `I don't know a bus numbered ${label}. Try saying where you want to go instead.`,
+    ta: `${label} என்ற பேருந்து தெரியவில்லை.`, chips: POPULAR
+  }),
+  routeNotThere(net, label, B, alt, now) {
+    const s2 = alt ? ` ${vehicle(net, alt.p, B.name)} does, in ${mins(alt.dep - now)}.` : '';
+    return { speech: `Bus ${label} doesn't go to ${B.name} from here.${s2}`, ta: `${label} ${taPlace(B)} போகாது.`, card: null, listen: false };
+  },
+
+  // Fares: the metro fare table is in the data; bus fares are not, so say so rather than guess.
+  fare(net, best, B, now) {
+    const p = best.p;
+    if (p.mode === 'metro') {
+      const f = metroFare(net, best.from, best.to);
+      if (f) return {
+        speech: `The metro to ${B.name} costs about ₹${f}. ${vehicle(net, p, B.name)} leaves in ${mins(best.dep - now)}.`,
+        ta: `${taPlace(B)} மெட்ரோ கட்டணம் சுமார் ₹${f}.`, card: R.next(net, best, [], { kind: 'area' }, B, now, null).card
+      };
+    }
+    const next = R.next(net, best, [], { kind: 'area' }, B, now, null);
+    return {
+      speech: `I don't have ${MODE_WORD[p.mode]} fares yet; the conductor or Chennai One will tell you. ${next.speech.split(/(?<=minutes?\.)\s/)[0]}`,
+      ta: `${taMode(p.mode)} கட்டணம் என்னிடம் இல்லை. ${next.ta}`, card: next.card
+    };
+  },
+
+  noTrain: B => ({
+    speech: `I couldn't find a train that goes to ${B.name}. Ask "next bus to ${B.name}" instead.`,
+    ta: `${taPlace(B)} செல்ல ரயில் இல்லை. பேருந்து கேளுங்கள்.`,
+    card: { kind: 'none', to: onScreen(B) }
+  }),
+
+  last(net, hit, A, B, now) {
+    const at = stopLabel(net, hit.from);
+    const gone = hit.dep < now;
+    const v = hit.p.mode === 'bus' ? `bus ${hit.p.label}` : vehicleLower(net, hit.p);
+    const speech = gone
+      ? `The last direct ${MODE_WORD[hit.p.mode]} to ${B.name} today, ${v}, left ${at} at ${clock(hit.dep)}. Ask "how do I go to ${B.name}" to find another way.`
+      : `The last ${v} to ${B.name} leaves ${at} at ${clock(hit.dep)}${hit.dep - now <= 90 ? `, in ${mins(hit.dep - now)}` : ''}.`;
+    return {
+      speech,
+      ta: `${taPlace(B)} செல்ல கடைசி ${hit.p.label} ${taMode(hit.p.mode)} ${clock(hit.dep)} மணிக்கு.`,
+      card: { kind: 'last', mode: hit.p.mode, id: hit.p.label, at: clock(hit.dep), wait: hit.dep - now, gone, to: onScreen(B), from: stopFull(net, hit.from) }
+    };
+  },
+
+  // Nothing running now: say when the last one went and when the first one comes.
+  night(net, last, first, B, now, asked) {
+    const kind = MODE_PLURAL[asked] || 'buses or trains';
+    const s1 = `No more ${kind} to ${B.name} tonight.`;
+    const s2 = first
+      ? `The first one ${first.dep >= DAY ? 'tomorrow ' : ''}is ${shortVehicle(net, first.p)} at ${clock(first.dep)} from ${stopLabel(net, first.from)}.`
+      : last ? `The last one left at ${clock(last.dep)}.` : '';
+    return {
+      speech: `${s1} ${s2}`.trim(),
+      ta: `இன்று இரவு ${taPlace(B)} செல்ல ${taMode(asked) || 'வாகனம்'} இல்லை.` + (first ? ` ${first.dep >= DAY ? 'நாளை ' : ''}முதல் ${first.p.label} ${clock(first.dep)} மணிக்கு.` : ''),
+      card: {
+        kind: 'night', to: onScreen(B), last: last ? clock(last.dep) : null,
+        first: first ? { mode: first.p.mode, id: first.p.label, at: clock(first.dep), from: stopFull(net, first.from), tomorrow: first.dep >= DAY } : null
+      }
+    };
+  },
+
+  notFound: (B, asked) => ({
+    speech: `I couldn't find a ${MODE_WORD[asked] || 'bus or train'} to ${B.name} in the next few hours.`,
+    ta: `${taPlace(B)} செல்ல இப்போது ${taMode(asked) || 'வாகனம்'} இல்லை.`,
+    card: { kind: 'none', to: onScreen(B) }
+  }),
+
+  reminder(net, last, stopsAway, inMin, startsHere) {
+    const v = shortVehicle(net, last.p);
+    if (startsHere) {
+      const lead = Math.max(0.2, inMin);
+      return {
+        speech: `${title(v)} starts close to here, so I'll alert you about 2 minutes before it leaves, in about ${mins(lead)}.`,
+        ta: `${last.p.label} புறப்படுவதற்கு 2 நிமிடம் முன் நினைவூட்டுகிறேன்.`,
+        reminder: { id: last.p.label, mode: last.p.mode, stopsAway: 0, inMin: lead }
+      };
+    }
+    if (inMin <= 0.5) {
+      return {
+        speech: `${title(v)} is already about ${stopsAway} stops away or closer. Get ready now.`,
+        ta: `${last.p.label} அருகில் வந்துவிட்டது. தயாராகுங்கள்.`
+      };
+    }
+    return {
+      speech: `Okay. I'll alert you when ${v} is about ${stopsAway} stops away, in about ${mins(inMin)}.`,
+      ta: `${last.p.label} சுமார் ${stopsAway} நிறுத்தம் தொலைவில் வரும்போது நினைவூட்டுகிறேன்.`,
+      reminder: { id: last.p.label, mode: last.p.mode, stopsAway, inMin }
+    };
+  }
+};

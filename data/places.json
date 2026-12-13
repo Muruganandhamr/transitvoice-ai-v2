@@ -1,0 +1,2175 @@
+{
+ "_note": "Areas and landmarks people say. 'anchors' are substrings of real stop names in the GTFS feed; the build script places each area at the middle of its anchor stops and includes every stop within 'radius' km. Edit freely, then run npm run data:build.",
+ "places": [
+  {
+   "name": "Adyar",
+   "ta": "அடையாறு",
+   "kind": "area",
+   "aliases": [
+    "adayar",
+    "adiyar"
+   ],
+   "anchors": [
+    "Adyar"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "Alandur",
+   "ta": "ஆலந்தூர்",
+   "kind": "area",
+   "aliases": [
+    "alanthur"
+   ],
+   "anchors": [
+    "Alandur"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Alwarpet",
+   "ta": "ஆழ்வார்பேட்டை",
+   "kind": "area",
+   "aliases": [
+    "alwarpettai"
+   ],
+   "anchors": [
+    "Alwarpet"
+   ],
+   "radius": 0.9
+  },
+  {
+   "name": "Ambattur",
+   "ta": "அம்பத்தூர்",
+   "kind": "area",
+   "aliases": [
+    "ambathur"
+   ],
+   "anchors": [
+    "Ambattur"
+   ],
+   "radius": 1.8
+  },
+  {
+   "name": "Aminjikarai",
+   "ta": "அமைந்தகரை",
+   "kind": "area",
+   "aliases": [
+    "amaindakarai",
+    "aminjikkarai"
+   ],
+   "anchors": [
+    "Aminjikarai"
+   ],
+   "radius": 0.9
+  },
+  {
+   "name": "Anna Nagar",
+   "ta": "அண்ணா நகர்",
+   "kind": "area",
+   "aliases": [
+    "annanagar",
+    "ana nagar"
+   ],
+   "anchors": [
+    "Anna Nagar"
+   ],
+   "radius": 1.6
+  },
+  {
+   "name": "Anna Salai",
+   "ta": "அண்ணா சாலை",
+   "kind": "area",
+   "aliases": [
+    "mount road"
+   ],
+   "anchors": [
+    "Anna Salai",
+    "Spencer",
+    "Thousand Lights"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "Arumbakkam",
+   "ta": "அரும்பாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "arumbakam"
+   ],
+   "anchors": [
+    "Arumbakkam"
+   ],
+   "radius": 0.9
+  },
+  {
+   "name": "Ashok Nagar",
+   "ta": "அசோக் நகர்",
+   "kind": "area",
+   "aliases": [
+    "ashoknagar"
+   ],
+   "anchors": [
+    "Ashok Nagar"
+   ],
+   "radius": 0.9
+  },
+  {
+   "name": "Avadi",
+   "ta": "ஆவடி",
+   "kind": "area",
+   "aliases": [
+    "aavadi"
+   ],
+   "anchors": [
+    "Avadi"
+   ],
+   "radius": 1.8
+  },
+  {
+   "name": "Ayanavaram",
+   "ta": "அயனாவரம்",
+   "kind": "area",
+   "aliases": [
+    "ayanavaram"
+   ],
+   "anchors": [
+    "Ayanavaram"
+   ],
+   "radius": 0.9
+  },
+  {
+   "name": "Besant Nagar",
+   "ta": "பெசன்ட் நகர்",
+   "kind": "area",
+   "aliases": [
+    "besantnagar",
+    "bessie"
+   ],
+   "anchors": [
+    "Besant Nagar"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Broadway",
+   "ta": "பிராட்வே",
+   "kind": "area",
+   "aliases": [
+    "parrys",
+    "parry corner",
+    "parrys corner"
+   ],
+   "anchors": [
+    "Broadway",
+    "Parrys",
+    "Parry"
+   ],
+   "radius": 0.9
+  },
+  {
+   "name": "Chepauk",
+   "ta": "சேப்பாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "chepakkam",
+    "chepak"
+   ],
+   "anchors": [
+    "Chepauk"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Chetpet",
+   "ta": "சேத்துப்பட்டு",
+   "kind": "area",
+   "aliases": [
+    "chetput",
+    "chetpattu"
+   ],
+   "anchors": [
+    "Chetpet"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Chintadripet",
+   "ta": "சிந்தாதிரிப்பேட்டை",
+   "kind": "area",
+   "aliases": [
+    "chinthadripet"
+   ],
+   "anchors": [
+    "Chintadripet",
+    "Chindadripet"
+   ],
+   "radius": 0.7
+  },
+  {
+   "name": "Chromepet",
+   "ta": "குரோம்பேட்டை",
+   "kind": "area",
+   "aliases": [
+    "chrompet",
+    "chromepettai"
+   ],
+   "anchors": [
+    "Chromepet"
+   ],
+   "radius": 1.3
+  },
+  {
+   "name": "Egmore",
+   "ta": "எழும்பூர்",
+   "kind": "area",
+   "aliases": [
+    "ezhumbur",
+    "elumbur"
+   ],
+   "anchors": [
+    "Egmore"
+   ],
+   "radius": 0.9
+  },
+  {
+   "name": "Ekkattuthangal",
+   "ta": "ஈக்காட்டுத்தாங்கல்",
+   "kind": "area",
+   "aliases": [
+    "ekkatuthangal",
+    "ekkaduthangal"
+   ],
+   "anchors": [
+    "Ekkattuthangal"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Ennore",
+   "ta": "எண்ணூர்",
+   "kind": "area",
+   "aliases": [
+    "ennur"
+   ],
+   "anchors": [
+    "Ennore"
+   ],
+   "radius": 1.5
+  },
+  {
+   "name": "Gopalapuram",
+   "ta": "கோபாலபுரம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Gopalapuram"
+   ],
+   "radius": 0.7
+  },
+  {
+   "name": "Guindy",
+   "ta": "கிண்டி",
+   "kind": "area",
+   "aliases": [
+    "gindy",
+    "kindy"
+   ],
+   "anchors": [
+    "Guindy"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "Gummidipoondi",
+   "ta": "கும்மிடிப்பூண்டி",
+   "kind": "area",
+   "aliases": [
+    "gummidipundi"
+   ],
+   "anchors": [
+    "Gummidipoondi",
+    "Gummidipundi"
+   ],
+   "radius": 1.5
+  },
+  {
+   "name": "Injambakkam",
+   "ta": "ஈஞ்சம்பாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "enjambakkam"
+   ],
+   "anchors": [
+    "Injambakkam"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Kandanchavadi",
+   "ta": "கந்தன்சாவடி",
+   "kind": "area",
+   "aliases": [
+    "kandhanchavadi"
+   ],
+   "anchors": [
+    "Kandanchavadi"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Karapakkam",
+   "ta": "காரப்பாக்கம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Karapakkam"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Kelambakkam",
+   "ta": "கேளம்பாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "kelambakam"
+   ],
+   "anchors": [
+    "Kelambakkam"
+   ],
+   "radius": 1.5
+  },
+  {
+   "name": "Kilpauk",
+   "ta": "கீழ்ப்பாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "keelpakkam",
+    "kilpakkam"
+   ],
+   "anchors": [
+    "Kilpauk"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Kodambakkam",
+   "ta": "கோடம்பாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "kodambakam"
+   ],
+   "anchors": [
+    "Kodambakkam"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Kolathur",
+   "ta": "கொளத்தூர்",
+   "kind": "area",
+   "aliases": [
+    "kolattur"
+   ],
+   "anchors": [
+    "Kolathur"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "Korattur",
+   "ta": "கொரட்டூர்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Korattur"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Kotturpuram",
+   "ta": "கோட்டூர்புரம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Kotturpuram"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Koyambedu",
+   "ta": "கோயம்பேடு",
+   "kind": "area",
+   "aliases": [
+    "koyembedu",
+    "cmbt"
+   ],
+   "anchors": [
+    "Koyambedu",
+    "Cmbt",
+    "M.G.R.Koyambedu"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "K K Nagar",
+   "ta": "கே.கே. நகர்",
+   "kind": "area",
+   "aliases": [
+    "kk nagar",
+    "kalaignar karunanidhi nagar",
+    "kay kay nagar",
+    "k k nagar"
+   ],
+   "anchors": [
+    "K K Nagar",
+    "K.K.Nagar",
+    "Kk Nagar"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Kundrathur",
+   "ta": "குன்றத்தூர்",
+   "kind": "area",
+   "aliases": [
+    "kundrathoor"
+   ],
+   "anchors": [
+    "Kundrathur"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "Madhavaram",
+   "ta": "மாதவரம்",
+   "kind": "area",
+   "aliases": [
+    "madavaram"
+   ],
+   "anchors": [
+    "Madhavaram"
+   ],
+   "radius": 1.4
+  },
+  {
+   "name": "Madipakkam",
+   "ta": "மடிப்பாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "madipakam"
+   ],
+   "anchors": [
+    "Madipakkam"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Maduravoyal",
+   "ta": "மதுரவாயல்",
+   "kind": "area",
+   "aliases": [
+    "madhuravoyal"
+   ],
+   "anchors": [
+    "Maduravoyal"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Mandaveli",
+   "ta": "மந்தைவெளி",
+   "kind": "area",
+   "aliases": [
+    "mandavelli"
+   ],
+   "anchors": [
+    "Mandaveli"
+   ],
+   "radius": 0.7
+  },
+  {
+   "name": "Manali",
+   "ta": "மணலி",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Manali"
+   ],
+   "radius": 1.3
+  },
+  {
+   "name": "Medavakkam",
+   "ta": "மேடவாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "medavakam"
+   ],
+   "anchors": [
+    "Medavakkam"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "Meenambakkam",
+   "ta": "மீனம்பாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "meenambakam"
+   ],
+   "anchors": [
+    "Meenambakkam",
+    "Meeanambakkam"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Mogappair",
+   "ta": "முகப்பேர்",
+   "kind": "area",
+   "aliases": [
+    "mugappair",
+    "mugapair"
+   ],
+   "anchors": [
+    "Mogappair"
+   ],
+   "radius": 1.4
+  },
+  {
+   "name": "Mylapore",
+   "ta": "மயிலாப்பூர்",
+   "kind": "area",
+   "aliases": [
+    "mylapur",
+    "mayilapur"
+   ],
+   "anchors": [
+    "Mylapore"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Nandanam",
+   "ta": "நந்தனம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Nandanam"
+   ],
+   "radius": 0.7
+  },
+  {
+   "name": "Nanganallur",
+   "ta": "நங்கநல்லூர்",
+   "kind": "area",
+   "aliases": [
+    "nanganalur"
+   ],
+   "anchors": [
+    "Nanganallur"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Navalur",
+   "ta": "நாவலூர்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Navalur"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "Neelankarai",
+   "ta": "நீலாங்கரை",
+   "kind": "area",
+   "aliases": [
+    "neelangarai"
+   ],
+   "anchors": [
+    "Neelankarai"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Nesapakkam",
+   "ta": "நெசப்பாக்கம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Nesapakkam"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Nungambakkam",
+   "ta": "நுங்கம்பாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "nungambakam"
+   ],
+   "anchors": [
+    "Nungambakkam"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Padi",
+   "ta": "பாடி",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Padi"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Pallavaram",
+   "ta": "பல்லாவரம்",
+   "kind": "area",
+   "aliases": [
+    "pallavaram"
+   ],
+   "anchors": [
+    "Pallavaram"
+   ],
+   "radius": 1.4
+  },
+  {
+   "name": "Pallikaranai",
+   "ta": "பள்ளிக்கரணை",
+   "kind": "area",
+   "aliases": [
+    "pallikarnai"
+   ],
+   "anchors": [
+    "Pallikaranai"
+   ],
+   "radius": 1.3
+  },
+  {
+   "name": "Park Town",
+   "ta": "பார்க் டவுன்",
+   "kind": "area",
+   "aliases": [
+    "park station"
+   ],
+   "anchors": [
+    "Park Town"
+   ],
+   "radius": 0.7
+  },
+  {
+   "name": "Pammal",
+   "ta": "பம்மல்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Pammal"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Perambur",
+   "ta": "பெரம்பூர்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Perambur"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "Perungalathur",
+   "ta": "பெருங்களத்தூர்",
+   "kind": "area",
+   "aliases": [
+    "perungalatur"
+   ],
+   "anchors": [
+    "Perungalathur",
+    "Perungalattur",
+    "Perungalatgur",
+    "PERUNGALATTUR"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "Perungudi",
+   "ta": "பெருங்குடி",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Perungudi"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Poonamallee",
+   "ta": "பூந்தமல்லி",
+   "kind": "area",
+   "aliases": [
+    "poonamalli",
+    "poondamalli"
+   ],
+   "anchors": [
+    "Poonamallee"
+   ],
+   "radius": 1.4
+  },
+  {
+   "name": "Porur",
+   "ta": "போரூர்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Porur"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "Purasaiwalkam",
+   "ta": "புரசைவாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "purasawalkam",
+    "purasaivakkam",
+    "purasai"
+   ],
+   "anchors": [
+    "Purasaivakkam",
+    "Purasawalkam",
+    "Purasaiwalkam",
+    "Purasavakkam"
+   ],
+   "radius": 0.9
+  },
+  {
+   "name": "Puzhal",
+   "ta": "புழல்",
+   "kind": "area",
+   "aliases": [
+    "pulal"
+   ],
+   "anchors": [
+    "Puzhal"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "Red Hills",
+   "ta": "செங்குன்றம்",
+   "kind": "area",
+   "aliases": [
+    "redhills",
+    "sengundram",
+    "senkundram"
+   ],
+   "anchors": [
+    "Red Hills",
+    "Redhills"
+   ],
+   "radius": 1.4
+  },
+  {
+   "name": "Royapettah",
+   "ta": "ராயப்பேட்டை",
+   "kind": "area",
+   "aliases": [
+    "royapettai"
+   ],
+   "anchors": [
+    "Royapettah"
+   ],
+   "radius": 0.9
+  },
+  {
+   "name": "Royapuram",
+   "ta": "ராயபுரம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Royapuram"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Saidapet",
+   "ta": "சைதாப்பேட்டை",
+   "kind": "area",
+   "aliases": [
+    "saidapettai",
+    "saidai"
+   ],
+   "anchors": [
+    "Saidapet",
+    "Saiadapet"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Saligramam",
+   "ta": "சாலிகிராமம்",
+   "kind": "area",
+   "aliases": [
+    "saligramam"
+   ],
+   "anchors": [
+    "Saligramam"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Santhome",
+   "ta": "சாந்தோம்",
+   "kind": "area",
+   "aliases": [
+    "san thome",
+    "santhom"
+   ],
+   "anchors": [
+    "Santhome"
+   ],
+   "radius": 0.7
+  },
+  {
+   "name": "Sholinganallur",
+   "ta": "சோழிங்கநல்லூர்",
+   "kind": "area",
+   "aliases": [
+    "sholinganalur",
+    "solinganallur",
+    "shozhinganallur"
+   ],
+   "anchors": [
+    "Shozhinganallur",
+    "Sholinganallur"
+   ],
+   "radius": 1.3
+  },
+  {
+   "name": "Sowcarpet",
+   "ta": "சௌகார்பேட்டை",
+   "kind": "area",
+   "aliases": [
+    "sowcarpettai"
+   ],
+   "anchors": [
+    "Sowcarpet",
+    "Sowcarpettai",
+    "Mint"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "St Thomas Mount",
+   "ta": "பரங்கிமலை",
+   "kind": "area",
+   "aliases": [
+    "parangimalai",
+    "st thomas mount",
+    "mount"
+   ],
+   "anchors": [
+    "St.Thomas Mount",
+    "St Thomas Mount",
+    "Parangimalai",
+    "Thomas Mount"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Tambaram",
+   "ta": "தாம்பரம்",
+   "kind": "area",
+   "aliases": [
+    "thambaram"
+   ],
+   "anchors": [
+    "Tambaram"
+   ],
+   "radius": 1.6
+  },
+  {
+   "name": "Teynampet",
+   "ta": "தேனாம்பேட்டை",
+   "kind": "area",
+   "aliases": [
+    "thenampet",
+    "thenampettai"
+   ],
+   "anchors": [
+    "Teynampet"
+   ],
+   "radius": 0.9
+  },
+  {
+   "name": "Thiruvanmiyur",
+   "ta": "திருவான்மியூர்",
+   "kind": "area",
+   "aliases": [
+    "tiruvanmiyur",
+    "thiruvanmiyoor",
+    "tvm"
+   ],
+   "anchors": [
+    "Thiruvanmiyur"
+   ],
+   "radius": 1.1
+  },
+  {
+   "name": "Thoraipakkam",
+   "ta": "துரைப்பாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "thuraipakkam",
+    "thoraipakam"
+   ],
+   "anchors": [
+    "Thoraipakkam"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "Tiruvottiyur",
+   "ta": "திருவொற்றியூர்",
+   "kind": "area",
+   "aliases": [
+    "thiruvottiyur",
+    "thiruvotriyur"
+   ],
+   "anchors": [
+    "Tiruvottiyur",
+    "Thiruvottiyur",
+    "Tiruvotriyur"
+   ],
+   "radius": 1.5
+  },
+  {
+   "name": "Tondiarpet",
+   "ta": "தண்டையார்பேட்டை",
+   "kind": "area",
+   "aliases": [
+    "thandaiyarpettai",
+    "tondiarpettai"
+   ],
+   "anchors": [
+    "Tondiarpet"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Triplicane",
+   "ta": "திருவல்லிக்கேணி",
+   "kind": "area",
+   "aliases": [
+    "thiruvallikeni",
+    "tiruvallikeni"
+   ],
+   "anchors": [
+    "Triplicane",
+    "Thiruvallikeni"
+   ],
+   "radius": 0.9
+  },
+  {
+   "name": "T. Nagar",
+   "ta": "தி. நகர்",
+   "kind": "area",
+   "aliases": [
+    "t nagar",
+    "tnagar",
+    "thyagaraya nagar",
+    "theagaraya nagar",
+    "thiyagaraya nagar",
+    "pondy bazaar",
+    "tea nagar",
+    "tee nagar",
+    "t nagar bus stand",
+    "ti nagar"
+   ],
+   "anchors": [
+    "Thiyagarayanagar",
+    "Pondy Bazaar",
+    "Pondy Bazar",
+    "Panagal Park",
+    "MAMBALAM",
+    "Theagaraya"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Vadapalani",
+   "ta": "வடபழனி",
+   "kind": "area",
+   "aliases": [
+    "vadapalani",
+    "vadapazhani"
+   ],
+   "anchors": [
+    "Vadapalani"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Valasaravakkam",
+   "ta": "வளசரவாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "valasaravakam"
+   ],
+   "anchors": [
+    "Valasaravakkam"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Vandalur",
+   "ta": "வண்டலூர்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Vandalur"
+   ],
+   "radius": 1.3
+  },
+  {
+   "name": "Velachery",
+   "ta": "வேளச்சேரி",
+   "kind": "area",
+   "aliases": [
+    "velacheri",
+    "velachary"
+   ],
+   "anchors": [
+    "Velachery"
+   ],
+   "radius": 1.4
+  },
+  {
+   "name": "Vepery",
+   "ta": "வேப்பேரி",
+   "kind": "area",
+   "aliases": [
+    "veperi"
+   ],
+   "anchors": [
+    "Vepery"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Villivakkam",
+   "ta": "வில்லிவாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "villivakam"
+   ],
+   "anchors": [
+    "Villivakkam"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Virugambakkam",
+   "ta": "விருகம்பாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "virugambakam"
+   ],
+   "anchors": [
+    "Virugambakkam"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Vyasarpadi",
+   "ta": "வியாசர்பாடி",
+   "kind": "area",
+   "aliases": [
+    "vyasarpady"
+   ],
+   "anchors": [
+    "Vyasarpadi"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Washermanpet",
+   "ta": "வண்ணாரப்பேட்டை",
+   "kind": "area",
+   "aliases": [
+    "vannarapettai",
+    "old washermanpet"
+   ],
+   "anchors": [
+    "Washermanpet",
+    "Vannarapet",
+    "Vannarpet"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "West Mambalam",
+   "ta": "மேற்கு மாம்பலம்",
+   "kind": "area",
+   "aliases": [
+    "mambalam"
+   ],
+   "anchors": [
+    "Mambalam"
+   ],
+   "radius": 0.9
+  },
+  {
+   "name": "Kasimedu",
+   "ta": "காசிமேடு",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Kasimedu"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Kottivakkam",
+   "ta": "கொட்டிவாக்கம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Kottivakkam"
+   ],
+   "radius": 0.9
+  },
+  {
+   "name": "Palavakkam",
+   "ta": "பாலவாக்கம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Palavakkam"
+   ],
+   "radius": 0.9
+  },
+  {
+   "name": "Siruseri",
+   "ta": "சிறுசேரி",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Siruseri"
+   ],
+   "radius": 1.4
+  },
+  {
+   "name": "Tiruvallur",
+   "ta": "திருவள்ளூர்",
+   "kind": "area",
+   "aliases": [
+    "thiruvallur"
+   ],
+   "anchors": [
+    "Tiruvallur",
+    "Thiruvallur",
+    "TIRUVALLUR"
+   ],
+   "radius": 1.8
+  },
+  {
+   "name": "Chengalpattu",
+   "ta": "செங்கல்பட்டு",
+   "kind": "area",
+   "aliases": [
+    "chengalpet",
+    "chengleput"
+   ],
+   "anchors": [
+    "Chengalpattu",
+    "Chengalpet"
+   ],
+   "radius": 1.8
+  },
+  {
+   "name": "Sriperumbudur",
+   "ta": "ஸ்ரீபெரும்புதூர்",
+   "kind": "area",
+   "aliases": [
+    "sriperumbadur"
+   ],
+   "anchors": [
+    "Sriperumbudur"
+   ],
+   "radius": 1.8
+  },
+  {
+   "name": "Kilambakkam",
+   "ta": "கிளாம்பாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "kilambakam",
+    "kcbt"
+   ],
+   "anchors": [
+    "Kilambakkam"
+   ],
+   "radius": 1.3
+  },
+  {
+   "name": "Urapakkam",
+   "ta": "ஊரப்பாக்கம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Urapakkam"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "Guduvanchery",
+   "ta": "கூடுவாஞ்சேரி",
+   "kind": "area",
+   "aliases": [
+    "guduvancheri"
+   ],
+   "anchors": [
+    "Guduvanchery"
+   ],
+   "radius": 1.4
+  },
+  {
+   "name": "Mamallapuram",
+   "ta": "மாமல்லபுரம்",
+   "kind": "area",
+   "aliases": [
+    "mahabalipuram",
+    "mahabs"
+   ],
+   "anchors": [
+    "Mamallapuram"
+   ],
+   "radius": 1.5
+  },
+  {
+   "name": "Kovalam",
+   "ta": "கோவளம்",
+   "kind": "area",
+   "aliases": [
+    "covelong"
+   ],
+   "anchors": [
+    "Kovalam"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Thirumazhisai",
+   "ta": "திருமழிசை",
+   "kind": "area",
+   "aliases": [
+    "tirumazhisai"
+   ],
+   "anchors": [
+    "Thirumazhisai"
+   ],
+   "radius": 1.3
+  },
+  {
+   "name": "Iyyappanthangal",
+   "ta": "ஐயப்பன்தாங்கல்",
+   "kind": "area",
+   "aliases": [
+    "ayyappanthangal",
+    "iyyapanthangal"
+   ],
+   "anchors": [
+    "Iyyappanthangal",
+    "Iyyapanthangal",
+    "Ayyappanthangal"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Ramapuram",
+   "ta": "ராமாபுரம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Ramapuram"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Nandambakkam",
+   "ta": "நந்தம்பாக்கம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Nandambakkam"
+   ],
+   "radius": 0.9
+  },
+  {
+   "name": "Manapakkam",
+   "ta": "மணப்பாக்கம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Manapakkam"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Mugalivakkam",
+   "ta": "முகலிவாக்கம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Mugalivakkam"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Thirumullaivoyal",
+   "ta": "திருமுல்லைவாயல்",
+   "kind": "area",
+   "aliases": [
+    "tirumullaivoyal"
+   ],
+   "anchors": [
+    "Thirumullaivoyal"
+   ],
+   "radius": 1.3
+  },
+  {
+   "name": "Pattabiram",
+   "ta": "பட்டாபிராம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Pattabiram"
+   ],
+   "radius": 1.3
+  },
+  {
+   "name": "Thiruverkadu",
+   "ta": "திருவேற்காடு",
+   "kind": "area",
+   "aliases": [
+    "tiruverkadu"
+   ],
+   "anchors": [
+    "Thiruverkadu"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "Ponneri",
+   "ta": "பொன்னேரி",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Ponneri"
+   ],
+   "radius": 1.5
+  },
+  {
+   "name": "Minjur",
+   "ta": "மீஞ்சூர்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Minjur"
+   ],
+   "radius": 1.4
+  },
+  {
+   "name": "Selaiyur",
+   "ta": "சேலையூர்",
+   "kind": "area",
+   "aliases": [
+    "selaiyur"
+   ],
+   "anchors": [
+    "Selaiyur"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Sembakkam",
+   "ta": "செம்பாக்கம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Sembakkam"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Keelkattalai",
+   "ta": "கீழ்கட்டளை",
+   "kind": "area",
+   "aliases": [
+    "kilkattalai"
+   ],
+   "anchors": [
+    "Keelkattalai"
+   ],
+   "radius": 0.9
+  },
+  {
+   "name": "Okkiyam",
+   "ta": "ஒக்கியம்",
+   "kind": "area",
+   "aliases": [
+    "okkiam"
+   ],
+   "anchors": [
+    "Okkiyam"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Perumbakkam",
+   "ta": "பெரும்பாக்கம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Perumbakkam"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "Adambakkam",
+   "ta": "ஆதம்பாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "athambakkam"
+   ],
+   "anchors": [
+    "Adambakkam"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Kodungaiyur",
+   "ta": "கொடுங்கையூர்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Kodungaiyur"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "Moolakadai",
+   "ta": "மூலக்கடை",
+   "kind": "area",
+   "aliases": [
+    "moolakkadai"
+   ],
+   "anchors": [
+    "Moolakadai"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Periyar Nagar",
+   "ta": "பெரியார் நகர்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Periyar Nagar"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Choolaimedu",
+   "ta": "சூளைமேடு",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Choolaimedu"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Foreshore Estate",
+   "ta": "பட்டினப்பாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "pattinapakkam"
+   ],
+   "anchors": [
+    "Foreshore",
+    "Pattinapakkam"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Raja Annamalaipuram",
+   "ta": "ராஜா அண்ணாமலைபுரம்",
+   "kind": "area",
+   "aliases": [
+    "ra puram",
+    "annamalaipuram"
+   ],
+   "anchors": [
+    "Annamalai Puram",
+    "Annamalaipuram",
+    "R.A.Puram"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Kasturba Nagar",
+   "ta": "கஸ்தூரிபாய் நகர்",
+   "kind": "area",
+   "aliases": [
+    "kasturibai nagar"
+   ],
+   "anchors": [
+    "Kasturba Nagar"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Indira Nagar",
+   "ta": "இந்திரா நகர்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Indira Nagar"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Taramani",
+   "ta": "தரமணி",
+   "kind": "area",
+   "aliases": [
+    "tharamani"
+   ],
+   "anchors": [
+    "Taramani"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Ullagaram",
+   "ta": "உள்ளகரம்",
+   "kind": "area",
+   "aliases": [
+    "ullagaram"
+   ],
+   "anchors": [
+    "Ullagaram",
+    "Puzhuthivakkam"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Thirumangalam",
+   "ta": "திருமங்கலம்",
+   "kind": "area",
+   "aliases": [
+    "tirumangalam"
+   ],
+   "anchors": [
+    "Thirumangalam"
+   ],
+   "radius": 0.9
+  },
+  {
+   "name": "Alapakkam",
+   "ta": "ஆலப்பாக்கம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Alapakkam"
+   ],
+   "radius": 0.9
+  },
+  {
+   "name": "Mangadu",
+   "ta": "மாங்காடு",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Mangadu"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "Anakaputhur",
+   "ta": "அனகாபுத்தூர்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Anakaputhur"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Pozhichalur",
+   "ta": "பொழிச்சலூர்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Pozhichalur"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Tirusulam",
+   "ta": "திருசூலம்",
+   "kind": "area",
+   "aliases": [
+    "thirusulam",
+    "trisulam"
+   ],
+   "anchors": [
+    "Tirusulam",
+    "Thirusoolam",
+    "Tirisulam"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Chitlapakkam",
+   "ta": "சிட்லப்பாக்கம்",
+   "kind": "area",
+   "aliases": [
+    "chitlapakam"
+   ],
+   "anchors": [
+    "Chitlapakkam"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Hasthinapuram",
+   "ta": "ஹஸ்தினாபுரம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Hasthinapuram"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Mudichur",
+   "ta": "முடிச்சூர்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Mudichur"
+   ],
+   "radius": 1.2
+  },
+  {
+   "name": "Madambakkam",
+   "ta": "மாடம்பாக்கம்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Madambakkam"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Padur",
+   "ta": "படூர்",
+   "kind": "area",
+   "aliases": [],
+   "anchors": [
+    "Padur"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Kazhipattur",
+   "ta": "கழிப்பட்டூர்",
+   "kind": "area",
+   "aliases": [
+    "kelambakkam road",
+    "kazhipathur"
+   ],
+   "anchors": [
+    "Kazhipattur"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Thiruneermalai",
+   "ta": "திருநீர்மலை",
+   "kind": "area",
+   "aliases": [
+    "tiruneermalai"
+   ],
+   "anchors": [
+    "Thiruneermalai"
+   ],
+   "radius": 1.0
+  },
+  {
+   "name": "Kathipara Junction",
+   "ta": "கத்திப்பாரா",
+   "kind": "landmark",
+   "aliases": [
+    "kathipara",
+    "kathipara bridge"
+   ],
+   "anchors": [
+    "Kathipara"
+   ],
+   "radius": 0.5
+  },
+  {
+   "name": "Koyambedu Bus Terminus",
+   "ta": "கோயம்பேடு பேருந்து நிலையம்",
+   "kind": "landmark",
+   "aliases": [
+    "cmbt",
+    "koyambedu bus stand",
+    "mofussil bus stand"
+   ],
+   "anchors": [
+    "M.G.R.Koyambedu Bus Terminus",
+    "Cmbt"
+   ],
+   "radius": 0.5
+  },
+  {
+   "name": "Koyambedu Market",
+   "ta": "கோயம்பேடு சந்தை",
+   "kind": "landmark",
+   "aliases": [
+    "koyambedu market"
+   ],
+   "anchors": [
+    "Koyambedu Market"
+   ],
+   "radius": 0.5
+  },
+  {
+   "name": "Kilambakkam Bus Terminus",
+   "ta": "கிளாம்பாக்கம் பேருந்து நிலையம்",
+   "kind": "landmark",
+   "aliases": [
+    "kcbt",
+    "kilambakkam bus stand"
+   ],
+   "anchors": [
+    "Kilambakkam Bus Terminus"
+   ],
+   "radius": 0.5
+  },
+  {
+   "name": "Chennai Central",
+   "ta": "சென்னை சென்ட்ரல்",
+   "kind": "landmark",
+   "aliases": [
+    "central station",
+    "central",
+    "mgr central",
+    "chennai central station",
+    "central railway station",
+    "chennai central railway station"
+   ],
+   "anchors": [
+    "M.G.R.Central",
+    "Mgr Central",
+    "MGR CHENNAI CENTRAL",
+    "CHENNAI CENTRAL"
+   ],
+   "radius": 0.6
+  },
+  {
+   "name": "Egmore Station",
+   "ta": "எழும்பூர் ரயில் நிலையம்",
+   "kind": "landmark",
+   "aliases": [
+    "egmore station",
+    "egmore railway station"
+   ],
+   "anchors": [
+    "Egmore Railway Station",
+    "CHENNAI EGMORE"
+   ],
+   "radius": 0.5
+  },
+  {
+   "name": "Chennai Airport",
+   "ta": "சென்னை விமான நிலையம்",
+   "kind": "landmark",
+   "aliases": [
+    "airport",
+    "meenambakkam airport",
+    "air port"
+   ],
+   "anchors": [
+    "AIRPORT",
+    "Airport Metro",
+    "Meeanambakkam International Airport"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Marina Beach",
+   "ta": "மெரினா கடற்கரை",
+   "kind": "landmark",
+   "aliases": [
+    "marina",
+    "beach"
+   ],
+   "anchors": [
+    "Marina Beach",
+    "LIGHT HOUSE",
+    "Light House"
+   ],
+   "radius": 0.8
+  },
+  {
+   "name": "Elliot's Beach",
+   "ta": "எலியட்ஸ் கடற்கரை",
+   "kind": "landmark",
+   "aliases": [
+    "elliots beach",
+    "besant nagar beach",
+    "bessie beach"
+   ],
+   "anchors": [
+    "Besant Nagar Beach",
+    "Besant Nagar / Besant Beach"
+   ],
+   "radius": 0.6
+  },
+  {
+   "name": "Express Avenue",
+   "ta": "எக்ஸ்பிரஸ் அவென்யூ",
+   "kind": "landmark",
+   "aliases": [
+    "ea mall",
+    "express avenue mall"
+   ],
+   "anchors": [
+    "Express Avenue"
+   ],
+   "radius": 0.5
+  },
+  {
+   "name": "Spencer Plaza",
+   "ta": "ஸ்பென்சர் பிளாசா",
+   "kind": "landmark",
+   "aliases": [
+    "spencers",
+    "spencer"
+   ],
+   "anchors": [
+    "Spencer Plaza"
+   ],
+   "radius": 0.5
+  },
+  {
+   "name": "VR Mall",
+   "ta": "வி.ஆர். மால்",
+   "kind": "landmark",
+   "aliases": [
+    "vr chennai"
+   ],
+   "anchors": [
+    "V R Mall",
+    "Vr Mall",
+    "Thirumangalam"
+   ],
+   "radius": 0.6
+  },
+  {
+   "name": "Apollo Hospital",
+   "ta": "அப்போலோ மருத்துவமனை",
+   "kind": "landmark",
+   "aliases": [
+    "apollo",
+    "greams road"
+   ],
+   "anchors": [
+    "Apollo Hospital",
+    "Greams Road"
+   ],
+   "radius": 0.5
+  },
+  {
+   "name": "Government General Hospital",
+   "ta": "அரசு பொது மருத்துவமனை",
+   "kind": "landmark",
+   "aliases": [
+    "gh",
+    "general hospital",
+    "rajiv gandhi hospital"
+   ],
+   "anchors": [
+    "Rajiv Gandhi Government General Hospital",
+    "General Hospital"
+   ],
+   "radius": 0.5
+  },
+  {
+   "name": "IIT Madras",
+   "ta": "ஐ.ஐ.டி. மெட்ராஸ்",
+   "kind": "landmark",
+   "aliases": [
+    "iit",
+    "iit madras",
+    "i i t",
+    "eye eye tee"
+   ],
+   "anchors": [
+    "Iit Madras"
+   ],
+   "radius": 0.6
+  },
+  {
+   "name": "Anna University",
+   "ta": "அண்ணா பல்கலைக்கழகம்",
+   "kind": "landmark",
+   "aliases": [
+    "anna univ"
+   ],
+   "anchors": [
+    "Anna University"
+   ],
+   "radius": 0.5
+  },
+  {
+   "name": "Kapaleeshwarar Temple",
+   "ta": "கபாலீஸ்வரர் கோயில்",
+   "kind": "landmark",
+   "aliases": [
+    "kapaleeswarar temple",
+    "mylapore temple"
+   ],
+   "anchors": [
+    "Mylapore Tank",
+    "Kapaleeswarar",
+    "Kapali"
+   ],
+   "radius": 0.5
+  },
+  {
+   "name": "Santhome Church",
+   "ta": "சாந்தோம் தேவாலயம்",
+   "kind": "landmark",
+   "aliases": [
+    "santhome basilica"
+   ],
+   "anchors": [
+    "Santhome Church"
+   ],
+   "radius": 0.5
+  },
+  {
+   "name": "Vadapalani Murugan Temple",
+   "ta": "வடபழனி முருகன் கோயில்",
+   "kind": "landmark",
+   "aliases": [
+    "vadapalani temple"
+   ],
+   "anchors": [
+    "Vadapalani"
+   ],
+   "radius": 0.5
+  },
+  {
+   "name": "Valluvar Kottam",
+   "ta": "வள்ளுவர் கோட்டம்",
+   "kind": "landmark",
+   "aliases": [
+    "valluvar kottam"
+   ],
+   "anchors": [
+    "Valluvar Kottam"
+   ],
+   "radius": 0.5
+  },
+  {
+   "name": "Tidel Park",
+   "ta": "டைடல் பார்க்",
+   "kind": "landmark",
+   "aliases": [
+    "tidel"
+   ],
+   "anchors": [
+    "Tidel Park"
+   ],
+   "radius": 0.6
+  },
+  {
+   "name": "Vandalur Zoo",
+   "ta": "வண்டலூர் உயிரியல் பூங்கா",
+   "kind": "landmark",
+   "aliases": [
+    "zoo",
+    "arignar anna zoo"
+   ],
+   "anchors": [
+    "Vandalur Zoo",
+    "Zoo"
+   ],
+   "radius": 0.6
+  },
+  {
+   "name": "High Court",
+   "ta": "உயர் நீதிமன்றம்",
+   "kind": "landmark",
+   "aliases": [
+    "madras high court"
+   ],
+   "anchors": [
+    "High Court",
+    "HIGH COURT"
+   ],
+   "radius": 0.5
+  },
+  {
+   "name": "Chepauk Stadium",
+   "ta": "சேப்பாக்கம் மைதானம்",
+   "kind": "landmark",
+   "aliases": [
+    "chepauk stadium",
+    "cricket stadium"
+   ],
+   "anchors": [
+    "Chepauk",
+    "CHEPAUK"
+   ],
+   "radius": 0.5
+  },
+  {
+   "name": "Saravana Stores T. Nagar",
+   "ta": "சரவணா ஸ்டோர்ஸ்",
+   "kind": "landmark",
+   "aliases": [
+    "saravana stores",
+    "saravana store"
+   ],
+   "anchors": [
+    "Ranganathan",
+    "Pondy Bazaar",
+    "Pondy Bazar"
+   ],
+   "radius": 0.5
+  },
+  {
+   "name": "Guindy National Park",
+   "ta": "கிண்டி தேசிய பூங்கா",
+   "kind": "landmark",
+   "aliases": [
+    "guindy park",
+    "children's park"
+   ],
+   "anchors": [
+    "Guindy National Park"
+   ],
+   "radius": 0.6
+  },
+  {
+   "name": "OMR",
+   "ta": "ஓ.எம்.ஆர்.",
+   "kind": "area",
+   "aliases": [
+    "old mahabalipuram road",
+    "rajiv gandhi salai",
+    "it corridor",
+    "o m r"
+   ],
+   "anchors": [
+    "Rajiv Gandhi Salai",
+    "OMR",
+    "Perungudi",
+    "Thoraipakkam",
+    "Karapakkam",
+    "Kandanchavadi",
+    "Mettukuppam",
+    "Sholinganallur",
+    "Shozhinganallur",
+    "Navalur",
+    "Siruseri",
+    "Tidel Park",
+    "Taramani"
+   ],
+   "radius": 0.6,
+   "corridor": true
+  },
+  {
+   "name": "ECR",
+   "ta": "இ.சி.ஆர்.",
+   "kind": "area",
+   "aliases": [
+    "east coast road",
+    "e c r"
+   ],
+   "anchors": [
+    "ECR",
+    "E C R",
+    "Neelankarai",
+    "Palavakkam",
+    "Kottivakkam",
+    "Injambakkam",
+    "Akkarai",
+    "Uthandi",
+    "Muttukadu",
+    "Kovalam",
+    "Thiruvanmiyur Bus Stand"
+   ],
+   "radius": 0.6,
+   "corridor": true
+  },
+  {
+   "name": "Thousand Lights",
+   "ta": "ஆயிரம் விளக்கு",
+   "kind": "area",
+   "aliases": [
+    "thousand light",
+    "aayiram vilakku"
+   ],
+   "anchors": [
+    "Thousand Light",
+    "Thousand Lights"
+   ],
+   "radius": 0.6
+  },
+  {
+   "name": "Phoenix Marketcity",
+   "ta": "பீனிக்ஸ் மார்க்கெட்சிட்டி",
+   "kind": "landmark",
+   "aliases": [
+    "phoenix mall",
+    "phoenix",
+    "phoenix market city"
+   ],
+   "anchors": [
+    "Velachery Vijay Nagar",
+    "Vijaya Nagar",
+    "Velachery Bypass"
+   ],
+   "radius": 0.7
+  },
+  {
+   "name": "Ripon Building",
+   "ta": "ரிப்பன் மாளிகை",
+   "kind": "landmark",
+   "aliases": [
+    "ripon",
+    "corporation office",
+    "chennai corporation"
+   ],
+   "anchors": [
+    "Rajiv Gandhi Government General Hospital",
+    "General Hospital"
+   ],
+   "radius": 0.5
+  }
+ ]
+}
