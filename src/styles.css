@@ -29,7 +29,7 @@ button:disabled { cursor: default; opacity: .38; }
 h1, h2, h3, p { margin: 0; }
 :focus-visible { outline: 3px solid var(--md-sys-color-primary); outline-offset: 2px; }
 .icon { flex: none; width: 1.2em; height: 1.2em; }
-.ta { font-family: 'Noto Sans Tamil', var(--font); }
+.ta, [lang="ta"] { font-family: 'Noto Sans Tamil', var(--font); }
 .ta.block { display: block; margin-top: .4em; font-size: var(--body-m); color: var(--c2); }
 .clip { display: block; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .dim { color: var(--c2); }
@@ -54,9 +54,9 @@ h1, h2, h3, p { margin: 0; }
 .stage { flex: 1; padding-bottom: 1em; }
 
 /* Top app bar: the starting point (assist chip) and settings (icon button) */
-.top { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 0 8px; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 12px 0 8px; }
 .origin-pill {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; max-width: calc(100% - 56px); padding: 0 12px 0 10px;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; max-width: calc(100% - 132px); padding: 0 10px 0 8px;
   border: 1px solid var(--md-sys-color-outline); background: transparent; border-radius: var(--shape-s);
   font-size: var(--label-l); font-weight: 700; color: var(--c);
 }
@@ -65,6 +65,10 @@ h1, h2, h3, p { margin: 0; }
 .origin-pill .icon { color: var(--md-sys-color-primary); }
 .origin-pill .chev { color: var(--c2); }
 .dot { display: none; }
+/* தமிழ்: one tap switches the mic to Tamil. Filled = on. Always visible, 48 px tall. */
+.lang-toggle { flex: none; margin-left: auto; min-height: 48px; padding: 0 14px; border: 1px solid var(--md-sys-color-outline); border-radius: var(--shape-full);
+  background: transparent; color: var(--c2); font-size: var(--label-l); font-weight: 700; }
+.lang-toggle[aria-pressed="true"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); border-color: transparent; }
 .icon-btn { width: 48px; height: 48px; display: grid; place-items: center; border: 0; background: transparent; border-radius: var(--shape-full); color: var(--c2); }
 .icon-btn .icon { width: 24px; height: 24px; }
 
@@ -145,7 +149,6 @@ h1, h2, h3, p { margin: 0; }
 }
 .board-sched { margin-top: 14px; font-size: var(--label-m); color: var(--c2); display: flex; align-items: center; gap: 6px; }
 .board-sched::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--md-sys-color-outline); }
-.board-ta { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: var(--body-m); line-height: 1.5; }
 .board-replay {
   position: absolute; right: 8px; top: 8px; width: 48px; height: 48px; padding: 0; border: 0; border-radius: var(--shape-full);
   background: transparent; color: var(--c2); display: grid; place-items: center;
@@ -160,7 +163,15 @@ h1, h2, h3, p { margin: 0; }
 /* Trip plan legs */
 .legs { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-direction: column; gap: 12px; }
 .legs li { display: flex; align-items: flex-start; gap: 12px; }
-.legs .mode { min-width: 6.2em; }
+.legs .mode { flex: none; }
+/* Tamil screen: Tamil script runs wider and taller, so headings and body step down a little and
+   lines stay single where English would. */
+html:lang(ta) body { font-family: 'Noto Sans Tamil', var(--font); }
+html:lang(ta) .app { --headline-m: 1.45em; --body-l: .95em; --body-m: .86em; --label-l: .85em; }
+html:lang(ta) .lede { max-width: none; }
+html:lang(ta) .example { font-size: var(--body-l); }
+html:lang(ta) .board-min small { font-size: .32em; }
+.board-min.board-due-long { font-size: calc(var(--display-l) * .5); align-self: center; letter-spacing: 0; } /* "வருகிறது" is longer than "Due" */
 .leg-text { display: flex; flex-direction: column; min-width: 0; font-size: var(--body-m); }
 .leg-text b { font-size: var(--body-l); }
 .leg-off { color: var(--c2); }
@@ -351,5 +362,6 @@ h1, h2, h3, p { margin: 0; }
 /* Metro line colours (the route "number" is the line name) */
 .board-metro .line-green { color: var(--md-custom-metro-green); }
 .board-metro .line-blue { color: var(--md-custom-metro); }
+.board-metro .line-yellow { color: var(--md-custom-metro-yellow); }
 .board-metro .line-green-blue { background: linear-gradient(90deg, var(--md-custom-metro-green), var(--md-custom-metro)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .seg-row button.on::before { margin-right: 4px; }

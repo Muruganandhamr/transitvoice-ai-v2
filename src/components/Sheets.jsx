@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { pkey, sim } from '../lib/parser.js';
 import Icon from './Icon.jsx';
+import { strings } from '../lib/i18n.jsx';
 
 // Bottom sheet used for settings, stop picker and typing. Esc or the backdrop closes it.
-export function Sheet({ title, onClose, children }) {
+export function Sheet({ title, onClose, children, t = strings('en') }) {
   const ref = useRef(null);
   useEffect(() => {
     const prev = document.activeElement;
@@ -17,7 +18,7 @@ export function Sheet({ title, onClose, children }) {
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} ref={ref} onClick={e => e.stopPropagation()}>
         <div className="sheet-head">
           <h2>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">
+          <button className="icon-btn" onClick={onClose} aria-label={t.close}>
             <Icon name="close" />
           </button>
         </div>
@@ -42,32 +43,28 @@ function Segmented({ label, value, options, onChange }) {
   );
 }
 
-export function SettingsSheet({ prefs, setPrefs, tamilVoice, presenter, setPresenter, meta, onClose }) {
+export function SettingsSheet({ t, prefs, setPrefs, setVoice, tamilVoice, presenter, setPresenter, meta, onClose }) {
   const set = (k, v) => setPrefs(p => ({ ...p, [k]: v }));
+  const ta = prefs.voice === 'ta';
   return (
-    <Sheet title="Settings" onClose={onClose}>
-      <Segmented label="Text size" value={prefs.textSize} onChange={v => set('textSize', v)}
-        options={[['large', 'Large'], ['xl', 'Extra large']]} />
-      <Segmented label="Speaking speed" value={prefs.rate} onChange={v => set('rate', v)}
-        options={[['normal', 'Normal'], ['slow', 'Slow']]} />
-      <Segmented label="Tamil" value={prefs.tamil ? (prefs.speakTamil ? 'speak' : 'caption') : 'off'}
-        onChange={v => setPrefs(p => ({ ...p, tamil: v !== 'off', speakTamil: v === 'speak' }))}
-        options={[['off', 'Off'], ['caption', <>Show <span lang="ta">தமிழ்</span></>], ...(tamilVoice ? [['speak', <>Speak <span lang="ta">தமிழ்</span></>]] : [])]} />
-      {!tamilVoice && <p className="hint">This device has no Tamil voice, so replies are spoken in English with Tamil text on screen.</p>}
-      <Segmented label="Show how it understood me" value={presenter ? 'on' : 'off'} onChange={v => setPresenter(v === 'on')}
-        options={[['off', 'Off'], ['on', 'On']]} />
-      {meta && (
-        <p className="hint credit">
-          Covers MTC buses, Chennai Metro and suburban trains across Chennai. Scheduled times, not live.
-          Timetables: <a href={meta.sourceUrl} target="_blank" rel="noreferrer">ChennaiGTFS</a> by Ungal Soththu ({meta.license}), built {meta.built}.
-        </p>
-      )}
+    <Sheet title={t.settings} onClose={onClose} t={t}>
+      <Segmented label={t.iSpeak} value={ta ? 'ta' : 'en'} onChange={setVoice}
+        options={[['en', 'English'], ['ta', <span lang="ta">தமிழ்</span>]]} />
+      {ta && !tamilVoice && <p className="hint">{tamilVoice
+        ? null
+        : 'தமிழ் குரல் இல்லை. கைபேசி அமைப்புகள் › Text-to-speech இல் தமிழைச் சேர்க்கவும்.'}</p>}
+      <Segmented label={t.textSize} value={prefs.textSize} onChange={v => set('textSize', v)}
+        options={[['large', t.large], ['xl', t.xl]]} />
+      <Segmented label={t.speed} value={prefs.rate} onChange={v => set('rate', v)}
+        options={[['normal', t.normal], ['slow', t.slow]]} />
+      <Segmented label={t.showHow} value={presenter ? 'on' : 'off'} onChange={v => setPresenter(v === 'on')}
+        options={[['off', t.off], ['on', t.on]]} />
+      {meta && <p className="hint credit">{t.credit(meta.sourceUrl, meta.license, meta.built)}</p>}
     </Sheet>
   );
 }
 
 const QUICK = ['p:t-nagar', 'p:adyar', 'p:guindy', 'p:tambaram', 'p:koyambedu', 'p:velachery', 'p:anna-nagar', 'p:chennai-central'];
-const MODE_LABEL = { bus: 'Bus stop', train: 'Station', metro: 'Metro', area: 'Area', landmark: 'Landmark' };
 
 // Areas and landmarks first, then stops. Starts-with beats sounds-like.
 function search(index, q) {
@@ -87,25 +84,25 @@ function search(index, q) {
   return out.sort((a, b) => b.score - a.score).map(x => x.e).filter(e => !seen.has(e.ref) && seen.add(e.ref)).slice(0, 12);
 }
 
-export function StopSheet({ index, current, onPick, onLocate, locating, onClose }) {
+export function StopSheet({ t, pn = n => n, index, current, onPick, onLocate, locating, onClose }) {
   const [q, setQ] = useState('');
   const results = useMemo(() => search(index, q), [index, q]);
   const quick = useMemo(() => QUICK.map(r => index.entries.find(e => e.ref === r)).filter(Boolean), [index]);
   return (
-    <Sheet title="Where are you now?" onClose={onClose}>
+    <Sheet title={t.whereNow} onClose={onClose} t={t}>
       <button className="wide-btn primary" onClick={onLocate} disabled={locating}>
         <Icon name="locate" />
-        {locating ? 'Finding your nearest stop…' : 'Use my location'}
+        {locating ? t.finding : t.useLocation}
       </button>
       <input className="search" type="search" value={q} onChange={e => setQ(e.target.value)}
-        placeholder="Search an area, stop or landmark" aria-label="Search an area, stop or landmark" autoComplete="off" />
+        placeholder={t.searchPh} aria-label={t.searchPh} autoComplete="off" />
       {q.trim().length >= 2 ? (
         <ul className="results">
-          {results.length === 0 && <li className="hint">No place found. Try another spelling or a nearby area.</li>}
+          {results.length === 0 && <li className="hint">{t.noPlace}</li>}
           {results.map(e => (
             <li key={e.ref}>
               <button className={e.ref === current ? 'result on' : 'result'} aria-pressed={e.ref === current} onClick={() => onPick(e.ref)}>
-                <span className="clip" title={e.full || e.name}>{e.full || e.name}</span><span className="dim">{MODE_LABEL[e.kind === 'stop' ? e.mode : e.kind]}</span>
+                <span className="clip" title={e.full || e.name}>{e.kind === 'stop' ? e.full || e.name : pn(e.name)}</span><span className="dim">{t.kind[e.kind === 'stop' ? e.mode : e.kind]}</span>
               </button>
             </li>
           ))}
@@ -114,7 +111,7 @@ export function StopSheet({ index, current, onPick, onLocate, locating, onClose 
         <div className="stop-grid">
           {quick.map(e => (
             <button key={e.ref} className={e.ref === current ? 'chip on' : 'chip'} aria-pressed={e.ref === current} onClick={() => onPick(e.ref)}>
-              {e.name}
+              {pn(e.name)}
             </button>
           ))}
         </div>
@@ -123,15 +120,15 @@ export function StopSheet({ index, current, onPick, onLocate, locating, onClose 
   );
 }
 
-export function TypeSheet({ initial = '', onSend, onClose }) {
+export function TypeSheet({ t, initial = '', onSend, onClose }) {
   const ref = useRef(null);
   useEffect(() => { ref.current?.focus(); ref.current?.select(); }, []);
   return (
-    <Sheet title="Type your question" onClose={onClose}>
+    <Sheet title={t.typeTitle} onClose={onClose} t={t}>
       <form className="type-form" onSubmit={e => { e.preventDefault(); const v = ref.current.value.trim(); if (v) onSend(v); }}>
-        <input ref={ref} defaultValue={initial} placeholder="Next bus to T. Nagar" aria-label="Your question"
+        <input ref={ref} defaultValue={initial} placeholder={t.typePh} aria-label={t.yourQuestion}
           autoComplete="off" enterKeyHint="send" />
-        <button className="wide-btn primary" type="submit">Ask</button>
+        <button className="wide-btn primary" type="submit">{t.ask}</button>
       </form>
     </Sheet>
   );

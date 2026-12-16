@@ -9,7 +9,8 @@ function write(obj) {
   try { localStorage.setItem(KEY, JSON.stringify(obj)); } catch { Object.assign(mem, obj); }
 }
 
-export const DEFAULT_PREFS = { textSize: 'large', rate: 'normal', tamil: false, speakTamil: false, origin: null };
+// voice: the language the mic listens for ('en' = English with Tamil words, 'ta' = Tamil).
+export const DEFAULT_PREFS = { textSize: 'large', rate: 'normal', voice: 'en', origin: null };
 
 export const loadPrefs = () => ({ ...DEFAULT_PREFS, ...(read().prefs || {}) });
 export const savePrefs = prefs => write({ ...read(), prefs });

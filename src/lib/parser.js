@@ -1,4 +1,5 @@
 // Intent + place parsing. Pure functions, no browser APIs, easy to unit test.
+import { toLatin } from './tamil.js';
 
 export const norm = (s = '') =>
   s.toLowerCase().replace(/[.,!?'"’()]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -56,6 +57,17 @@ export function pkey(s = '') {
     .replace(/(.)\1+/g, '$1');
 }
 
+// Looser sound key for speech that came in Tamil script. Tamil writes k/g, t/d, p/b and s/ch/j
+// with one letter each, so கிண்டி arrives as "kindi" and has to find Guindy.
+export function tkey(s = '') {
+  const k = norm(s).replace(/&/g, 'and').replace(/[^a-z]/g, '')
+    .replace(/zh/g, 'l').replace(/([tdbpkgcsj])h/g, '$1').replace(/ea/g, 'i')
+    .replace(/[gk]/g, 'k').replace(/[dt]/g, 't').replace(/[bp]/g, 'p').replace(/[jcsz]/g, 's').replace(/f/g, 'p').replace(/q/g, 'k').replace(/x/g, 'ks')
+    .replace(/w/g, 'v').replace(/ee|ie/g, 'i').replace(/oo|ou/g, 'u').replace(/aa/g, 'a').replace(/y/g, 'i')
+    .replace(/(.)\1+/g, '$1');
+  return k.length > 4 ? k.replace(/([^aeiou])u$/, '$1') : k; // spoken Tamil adds a final u: "Koyambedu"/"koyambed"
+}
+
 export function lev(a, b) {
   const m = a.length, n = b.length;
   if (!m || !n) return Math.max(m, n);
@@ -74,7 +86,9 @@ const km = (a, b) => Math.hypot((a.lat - b.lat) * 111.2, (a.lng - b.lng) * 108.1
 // Search index over areas, landmarks and every stop group.
 export function buildPlaceIndex(net) {
   const entries = [];
-  for (const p of net.places) entries.push({ ref: p.ref, kind: p.kind, name: p.name, lat: p.lat, lng: p.lng, names: [p.name, ...p.aliases] });
+  // Areas also answer to their Tamil name, spelt out the way Tamil speech arrives (அடையாறு -> adaiyaaru).
+  const taLatin = ta => (ta ? ta.split(/[\s.]+/).filter(Boolean).map(toLatin).join(' ') : null);
+  for (const p of net.places) entries.push({ ref: p.ref, kind: p.kind, name: p.name, lat: p.lat, lng: p.lng, names: [p.name, ...p.aliases], taNames: [taLatin(p.ta)].filter(Boolean) });
   for (const s of net.stops) {
     // Short name first; the official name and each half of "X Or Y" names stay searchable.
     const names = [s.name, ...new Set([s.full, ...s.full.split(/\s+Or\s+/)])].filter((n, k, a) => a.indexOf(n) === k);
@@ -95,8 +109,20 @@ export function buildPlaceIndex(net) {
       (byLen.get(k.length) || byLen.set(k.length, []).get(k.length)).push([k, e]);
     }
   }
+  // The same names under the looser Tamil sound key, plus the Tamil names of areas.
+  const exactT = new Map();
+  const byLenT = new Map();
+  for (const e of entries) {
+    for (const n of [...e.names, ...(e.taNames || [])]) {
+      const k = tkey(n);
+      if (norm(n).replace(/[^a-z0-9]/g, '').length < 3 || k.length < 2) continue;
+      const list = exactT.get(k) || exactT.set(k, []).get(k);
+      if (!list.includes(e)) list.push(e);
+      (byLenT.get(k.length) || byLenT.set(k.length, []).get(k.length)).push([k, e]);
+    }
+  }
   const routeLabels = new Set(net.patterns.filter(p => p.mode === 'bus').map(p => p.label));
-  return { entries, exact, byLen, routeLabels };
+  return { entries, exact, byLen, exactT, byLenT, routeLabels };
 }
 
 // Turn the entries that matched one phrase into place refs. Areas and landmarks win over single
@@ -121,7 +147,7 @@ function toRefs(cands) {
 
 // Find places mentioned in an utterance. Longest phrases first; exact sound-alike matches
 // first, then close spellings. Each match has a score: 1 = exact, lower = a guess to confirm.
-export function findPlaces(text, index, { threshold = 0.8, mode = null } = {}) {
+export function findPlaces(text, index, { threshold = 0.8, mode = null, tamil = false } = {}) {
   const tokens = norm(text).split(' ').filter(Boolean);
   const claimed = Array(tokens.length).fill(false);
   const found = [];
@@ -135,16 +161,23 @@ export function findPlaces(text, index, { threshold = 0.8, mode = null } = {}) {
       const k = pkey(phrase);
       if (phrase.replace(/[^a-z0-9]/g, '').length < 3 || k.length < 2) continue;
       let cands = index.exact.get(k), score = 1;
-      if (!cands && size <= 4 && k.length >= 4) {
+      // Speech in Tamil script: the same lookups with the looser Tamil sound key.
+      const tk = tamil && index.exactT ? tkey(phrase) : null;
+      if (!cands && tk) cands = index.exactT.get(tk);
+      const fuzzy = (q, byLen) => {
         let best = 0, list = [];
-        for (let L = k.length - 2; L <= k.length + 2; L++) {
-          for (const [key, e] of index.byLen.get(L) || []) {
-            if (key[0] !== k[0]) continue; // first sound almost always survives speech-to-text
-            const s = sim(k, key);
+        for (let L = q.length - 2; L <= q.length + 2; L++) {
+          for (const [key, e] of byLen.get(L) || []) {
+            if (key[0] !== q[0]) continue; // first sound almost always survives speech-to-text
+            const s = sim(q, key);
             if (s > best + 0.03) { best = s; list = [e]; } else if (s >= best - 0.03 && s >= threshold) list.push(e);
           }
         }
-        if (best >= threshold) { cands = list.filter((e, n, a) => a.indexOf(e) === n); score = best; }
+        return best >= threshold ? { cands: list.filter((e, n, a) => a.indexOf(e) === n), score: best } : null;
+      };
+      if (!cands && size <= 4 && k.length >= 4) {
+        const f = fuzzy(k, index.byLen) || (tk && tk.length >= 4 ? fuzzy(tk, index.byLenT) : null);
+        if (f) ({ cands, score } = f);
       }
       if (!cands) continue;
       // "Next train to Beach": prefer the station over Marina Beach when a train or metro was asked for.
@@ -258,12 +291,12 @@ export function findRoute(t, labels) {
 }
 
 // Full parse: intent + which place is the origin / destination (if marked).
-export function parseUtterance(text, index, now = null) {
+export function parseUtterance(text, index, now = null, { tamil = false } = {}) {
   let t = norm(text);
   const route = index.routeLabels ? findRoute(t, index.routeLabels) : null;
   const mode0 = detectMode(t);
   const placeText = route ? t.replace(new RegExp(`\\b${route.raw}\\b`), ' ').replace(/\s+/g, ' ') : t;
-  const { tokens, matches } = findPlaces(placeText, index, { mode: mode0 });
+  const { tokens, matches } = findPlaces(placeText, index, { mode: mode0, tamil });
   let intent = detectIntent(t);
   if (route && (intent === 'next' || intent === 'plan')) intent = 'route';
   // "bus number 999X": clearly a bus number, just not one we know.

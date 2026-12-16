@@ -66,7 +66,7 @@ const SHORT = {
   'thirusoolam national airport': 'Tirusulam Airport', 'meeanambakkam international airport': 'Airport',
   'chennai park town': 'Park Town', 'arignar anna alandur metro': 'Alandur Metro', 'mgr central metro': 'Central Metro',
   'st thomas mount metro': 'St. Thomas Mount Metro', 'anna square bus terminus one': 'Anna Square',
-  'all india radio light house': 'Light House', 'mangalapuram near perambur': 'Mangalapuram'
+  'all india radio light house': 'Light House', 'wimco nagar depot station metro': 'Wimco Nagar Depot Metro', 'mangalapuram near perambur': 'Mangalapuram'
 };
 const TYPO = [[/Perungalatgur/g, 'Perungalathur'], [/Saiadapet/g, 'Saidapet'], [/Vellacherry/g, 'Velachery'], [/Pearmbur/g, 'Perambur'], [/Aynavaram/g, 'Ayanavaram']];
 function shortName(full) {
@@ -114,15 +114,110 @@ const stationOf = id => {
 };
 const usedStops = new Set();
 const tripStops = new Map();
+// The feed's metro timetable is from 2021. Its trips are only read for the minutes between
+// stations; the service itself comes from data/metro.json (CMRL's current timings sheet).
+const oldMetro = new Map();
 console.log('Reading stop_times.txt…');
 for (const st of csv('stop_times.txt')) {
   const t = st.departure_time || st.arrival_time;
   if (!t || !trips.has(st.trip_id)) continue;
+  if (trips.get(st.trip_id).route_id.startsWith('CMRL')) {
+    (oldMetro.get(st.trip_id) || oldMetro.set(st.trip_id, []).get(st.trip_id)).push([Number(st.stop_sequence), stationOf(st.stop_id), toMin(t)]);
+    continue;
+  }
   usedStops.add(st.stop_id);
   let list = tripStops.get(st.trip_id);
   if (!list) tripStops.set(st.trip_id, (list = []));
   list.push([Number(st.stop_sequence), st.stop_id, toMin(t)]);
 }
+
+// ---------- metro from CMRL's timings sheet ----------
+const metroCfg = JSON.parse(readFileSync(join(ROOT, 'data', 'metro.json'), 'utf8'));
+const metroStation = new Map();
+for (const [id, s] of stopsRaw) if (id.startsWith('CMRL') && !s.parent_station) metroStation.set(key(s.stop_name), id);
+const stationId = st => {
+  if (typeof st !== 'string') {
+    stopsRaw.set(st.id, { stop_id: st.id, stop_name: st.name, stop_lat: String(st.lat), stop_lon: String(st.lng) });
+    return st.id;
+  }
+  const id = metroStation.get(key(st));
+  if (!id) throw new Error(`data/metro.json: no CMRL station called "${st}" in the feed`);
+  return id;
+};
+// Minutes between two stations: the median the old timetable shows, either direction.
+const hops = new Map();
+for (const list of oldMetro.values()) {
+  list.sort((a, b) => a[0] - b[0]);
+  for (let k = 1; k < list.length; k++) {
+    const hk = `${list[k - 1][1]}>${list[k][1]}`;
+    (hops.get(hk) || hops.set(hk, []).get(hk)).push(list[k][2] - list[k - 1][2]);
+  }
+}
+const median = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+const pos = id => ({ lat: +stopsRaw.get(id).stop_lat, lng: +stopsRaw.get(id).stop_lon });
+const hopMin = (a, b) => {
+  const h = hops.get(`${a}>${b}`) || hops.get(`${b}>${a}`);
+  return h ? median(h) : Math.max(1.5, 0.6 + km(pos(a), pos(b)) * 1.6); // ~37 km/h plus a short stop
+};
+const lines = {};
+for (const [name, l] of Object.entries(metroCfg.lines)) {
+  const ids = l.stations.map(stationId);
+  const off = [0];
+  for (let k = 1; k < ids.length; k++) off.push(off[k - 1] + hopMin(ids[k - 1], ids[k]));
+  const back = ids.slice().reverse();
+  const offB = [0];
+  for (let k = 1; k < back.length; k++) offB.push(offB[k - 1] + hopMin(back[k - 1], back[k]));
+  // Whole minutes, so every trip of a line shares one stop pattern.
+  lines[name] = { label: l.label, dirs: [{ ids, off: off.map(Math.round) }, { ids: back, off: offB.map(Math.round) }] };
+}
+const hm = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+// One train every N minutes (N from the band the time falls in), first train to last train.
+function departures(first, last, bands) {
+  const b = bands.map(([f, t, n]) => [hm(f), hm(t), n]);
+  const gap = t => (b.find(([f, e]) => t >= f && t < e) || (t < b[0][0] ? b[0] : b[b.length - 1]))[2];
+  const out = [];
+  for (let t = hm(first); t <= hm(last); t += gap(t)) out.push(t);
+  if (out[out.length - 1] !== hm(last)) {
+    if (hm(last) - out[out.length - 1] < 3) out.pop(); // don't run two trains a minute apart
+    out.push(hm(last));
+  }
+  return out;
+}
+const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+let metroTrips = 0;
+const addMetroTrip = (line, dir, svc, dep) => {
+  const L = lines[line], D = L.dirs[dir];
+  const tripId = `${svc}-${line}-${dir}-${dep}`;
+  const routeId = `CMRL-${line}-${dir}`;
+  if (!routesRaw.has(routeId)) routesRaw.set(routeId, { route_id: routeId, label: L.label });
+  trips.set(tripId, { trip_id: tripId, route_id: routeId, service_id: svc });
+  tripStops.set(tripId, D.ids.map((id, k) => [k + 1, id, dep + D.off[k]]));
+  for (const id of D.ids) usedStops.add(id);
+  metroTrips++;
+};
+for (const [dayKey, day] of Object.entries(metroCfg.days)) {
+  const svc = `CMRL-${dayKey}`;
+  calendar.set(svc, day.days.reduce((m, d) => m | (1 << DAYS.indexOf(d)), 0));
+  const made = {};
+  for (const s of day.service) {
+    if (s.fill) continue;
+    made[s.line] = [0, 1].map(dir => departures(s.first[dir], s.last[dir], s.bands));
+    made[s.line].forEach((deps, dir) => deps.forEach(dep => addMetroTrip(s.line, dir, svc, dep)));
+  }
+  // A short loop runs halfway between the main line's trains, inside the hours given.
+  for (const s of day.service.filter(x => x.fill)) {
+    const main = lines[s.fill], loop = lines[s.line];
+    const inHours = t => s.between.some(([f, e]) => t >= hm(f) && t < hm(e));
+    [0, 1].forEach(dir => {
+      const at = main.dirs[dir].ids.indexOf(loop.dirs[dir].ids[0]);
+      for (const dep of made[s.fill][dir]) {
+        const t = dep + main.dirs[dir].off[at];
+        if (inHours(t)) addMetroTrip(s.line, dir, svc, t + 3);
+      }
+    });
+  }
+}
+console.log(`Metro: ${metroTrips} trips from ${metroCfg.source}`);
 
 const groups = []; // {name, lat, lng, mode, members:Set}
 const groupOfStop = new Map();
@@ -181,6 +276,7 @@ const BLUE = ['wimco', 'tollgate', 'tondiarpet', 'washermenpet', 'mannadi', 'hig
 const GREEN = ['egmore', 'nehru park', 'kilpauk', 'pachaiyappa', 'shenoy', 'anna nagar', 'thirumangalam', 'koyambedu',
   'cmbt', 'arumbakkam', 'vadapalani', 'ashok nagar', 'ekkattuthangal', 'st thomas'];
 function routeLabel(r, gs) {
+  if (r.label) return r.label; // metro lines from data/metro.json name themselves
   const mode = modeOf(r);
   // Variant codes after the number ("47A R", "570 CT2") aren't on the bus board, so drop them.
   if (mode === 'bus') return (r.route_short_name || r.route_long_name || '?').trim().replace(/\s+(r|re|ct|cut|c)\d*$/i, '').toUpperCase();
@@ -276,12 +372,18 @@ const places = [];
 const warnings = [];
 for (const pl of placesSrc) {
   const pats = pl.anchors.map(a => key(a));
-  const hits = groups.filter(g => pats.some(p => (` ${key(g.full)} `).includes(` ${p} `) || key(g.full).replace(/ /g, '').includes(p.replace(/ /g, ''))));
+  // A whole-word match, or the same letters anywhere in the name with spaces removed ("tnagar").
+  // Metro stations only match from the start of a word: "Avadi" must not pick up Kumananchavadi
+  // or Karayanchavadi metro, 15 km away.
+  const startsAtWord = (full, p) => { const w = key(full).split(' '), q = p.replace(/ /g, ''); return w.some((_, i) => w.slice(i).join('').startsWith(q)); };
+  const inside = (g, p) => (g.mode === 'metro' ? startsAtWord(g.full, p) : key(g.full).replace(/ /g, '').includes(p.replace(/ /g, '')));
+  const hits = groups.filter(g => pats.some(p => (` ${key(g.full)} `).includes(` ${p} `) || inside(g, p)));
   if (!hits.length) { warnings.push(`No stops found for ${pl.kind} "${pl.name}" (anchors: ${pl.anchors.join(', ')})`); continue; }
   // Middle of the anchor stops, ignoring far-away namesakes (median, then drop outliers).
   const med = arr => arr.slice().sort((a, b) => a - b)[Math.floor(arr.length / 2)];
   let c = { lat: med(hits.map(h => h.lat)), lng: med(hits.map(h => h.lng)) };
-  const core = hits.filter(h => km(h, c) < 3);
+  let core = hits.filter(h => km(h, c) < 3);
+  if (!core.length) { warnings.push(`Stops for "${pl.name}" are far apart; using the first one`); core = [hits[0]]; }
   c = { lat: core.reduce((s, h) => s + h.lat, 0) / core.length, lng: core.reduce((s, h) => s + h.lng, 0) / core.length };
   // A corridor (OMR, ECR) is every stop along it, not a circle around its middle.
   const members = pl.corridor ? hits.map(g => g.i) : groups.filter(g => km(g, c) <= pl.radius || core.includes(g)).map(g => g.i);
@@ -295,7 +397,7 @@ for (const pl of placesSrc) {
 const network = {
   meta: {
     city: 'Chennai',
-    source: 'ChennaiGTFS v0.2.0 by Ungal Soththu (MTC, CMRL, Southern Railway suburban)',
+    source: 'ChennaiGTFS v0.2.0 by Ungal Soththu (MTC, Southern Railway suburban); metro from ' + metroCfg.source,
     sourceUrl: 'https://github.com/ungalsoththu/ChennaiGTFS',
     license: 'ODbL / PDDL',
     built: new Date().toISOString().slice(0, 10),

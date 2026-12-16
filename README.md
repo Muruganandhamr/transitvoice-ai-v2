@@ -20,12 +20,31 @@ Without Docker:
 ```bash
 npm install
 npm run dev      # http://localhost:3000
-npm test         # 36 tests on the real Chennai network
+npm test         # 52 tests on the real Chennai network
 npm run eval     # 65 off-script questions; prints how many it answers
+npm run eval:ta  # 35 questions in Tamil script
 ```
 
 Demo link with a fixed morning time, a set stop, fast reminders and the AI panel:
 `http://localhost:3000/?time=08:30&day=wed&near=adyar-depot&demo=1&present=1`
+
+## What's new in v2.6: Tamil voice and the November 2026 metro
+
+- **Tamil, all the way.** Tap **தமிழ்** at the top and the whole app is Tamil: the screen, the answer
+  board, area names (தி. நகர், கிண்டி), the spoken reply and the mic (`ta-IN`). The voice always speaks
+  the screen's language; on a phone with no Tamil voice it stays quiet rather than speaking English.
+  Screen text lives in `src/lib/i18n.jsx`. Stop names stay in English, as on MTC and CMRL signboards. "கிண்டிக்கு அடுத்த பஸ் எப்போ வரும்?"
+  works the same as "Next bus to Guindy". `src/lib/tamil.js` turns Tamil script into the words the parser
+  already knows and splits endings off place names (-க்கு "to", -லிருந்து "from", -ல "at"); place names are
+  matched by sound, because Tamil writes k/g, t/d, p/b and s/ch with one letter (கிண்டி finds Guindy).
+  `npm run eval:ta` runs 35 Tamil questions.
+- **Metro from CMRL's current timings** (first and last trains, frequencies; w.e.f. 24 Nov 2026), typed into
+  `data/metro.json`: weekday, Saturday and Sunday/holiday service, the Central ↔ Airport inter-corridor,
+  the weekday-peak Washermenpet ↔ Alandur short loops (every 3 min), Wimco Nagar Depot and Thiruvottriyur
+  Theradi stations, and the new **Yellow Line** (Poonamallee Bypass ↔ Vadapalani, 7 am to 9 pm).
+  Sunday metro times are real now, not borrowed from Saturday.
+- Areas no longer pick up a metro station whose name only contains theirs (Avadi was matching
+  Kumananchavadi metro); Palavakkam and Chitlapakkam, which had no stops, now resolve.
 
 ## What's new in v2.0: all of Chennai
 
@@ -87,12 +106,14 @@ Each part can be tested alone (`src/lib/`):
 | `speech.js` | Browser Web Speech API: listen (en-IN) with live captions, speak (en-IN or ta-IN), earcons, silence timer |
 | `network.js` | Loads the network; next departures, last departure, trip planner (RAPTOR), platforms |
 | `parser.js` | Intent detection, sound-alike place matching over areas, landmarks and stops, Tamil words |
+| `tamil.js` | Tamil script to romanised words, endings split off place names |
 | `reply.js` | Builds short spoken replies (max two sentences) and the big on-screen card |
 | `dialog.js` | Pure conversation engine: slots, confirmation, disambiguation, corrections, night answers |
 | `store.js` | Saves settings and recent trips on the device |
 | `components/` | Route board, settings and searchable stop sheet, the "How it understood you" panel |
 | `public/data/network.json` | The whole network, built from GTFS by `scripts/build-network.mjs` |
 | `data/places.json` | Areas and landmarks people say, with Tamil names and spellings. Edit and rebuild. |
+| `data/metro.json` | Chennai Metro lines, first and last trains and frequencies from CMRL's sheet. Edit and rebuild. |
 
 ## Updating the timetable data
 
@@ -136,12 +157,17 @@ The UI is minimalist Material 3: generated light and dark colour tokens (`npm ru
 ## Limits (honest)
 
 - Times are **scheduled, not live**. MTC times were collected from the MTC app (April 2026) by the
-  ChennaiGTFS project. The metro feed's calendar ended in 2021, so treat metro times as a guide.
-  Bus fares are not in the data; metro fares come from CMRL's 2021 fare table.
+  ChennaiGTFS project. Metro service follows CMRL's timings sheet of 24 Nov 2026: CMRL publishes how often
+  trains run, not each train, so exact minutes can differ by a train or two. Minutes between stations come
+  from the older feed; on the Yellow Line they are estimated from distance. Public holidays are not known,
+  so the Sunday/holiday timetable is used on Sundays only. Update `data/metro.json` when CMRL publishes a new sheet.
+- Bus fares are not in the data; metro fares come from CMRL's 2021 fare table, and new stations
+  (Yellow Line, Wimco Nagar Depot, Theradi) have no fare yet.
+- Tamil speech uses the browser's Tamil recogniser (best in Chrome). It has been checked on typed Tamil
+  sentences; accuracy with real voices, accents and street noise still needs testing with people.
 - Live positions need access to Chennai One / CUMTA's live feed, which has no public API.
 - Speech recognition uses the browser's built-in engine. It works best in Chrome/Edge and its
   accuracy on Tamil-English mixes varies. `speech.js` is the only file to change to use another provider.
-- English (en-IN) speech with common Tamil words; not full Tamil.
 
 ## Data credit
 
