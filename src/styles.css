@@ -89,6 +89,15 @@ h1, h2, h3, p { margin: 0; }
   background: var(--md-sys-color-surface-container-low); color: var(--c); font-size: var(--label-l); font-weight: 700; text-align: left;
 }
 .recents { margin-top: 8px; }
+/* Recent trips header doubles as the expand/collapse control (48px tall touch target). */
+.recents h2 { margin-bottom: 2px; }
+.recents-toggle {
+  display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; color: inherit;
+}
+.recents-toggle .chev { width: 24px; height: 24px; transition: transform .2s; }
+.recents-toggle[aria-expanded="true"] .chev { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .recents-toggle .chev { transition: none; } }
 /* List items */
 .recent {
   display: flex; align-items: center; gap: 16px; width: 100%; min-height: 56px; padding: 8px 4px; border: 0; border-radius: var(--shape-m);

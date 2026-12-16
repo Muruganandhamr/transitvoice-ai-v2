@@ -351,12 +351,22 @@ function Main({ net }) {
               </div>
               {recents.length > 0 && (
                 <div className="recents">
-                  <h2>{t.recent}</h2>
+                  {/* Collapsible, so a returning rider can hide the list and keep the home screen to the mic
+                      and examples. The choice is remembered. A real button, so it works with a screen reader. */}
+                  <h2>
+                    <button className="recents-toggle" aria-expanded={prefs.recentsOpen} aria-controls="recent-list"
+                      onClick={() => setPrefs(p => ({ ...p, recentsOpen: !p.recentsOpen }))}>
+                      {t.recentCount(recents.length)}
+                      <Icon name="drop" className="chev" />
+                    </button>
+                  </h2>
+                  <div id="recent-list" hidden={!prefs.recentsOpen}>
                   {recents.map(r => (
                     <button key={`${r.from}>${r.to}`} className="recent" onClick={() => handle(`next bus to ${r.to} from ${r.from}`, 1, 'tap')}>
                       {pn(r.from)} <span aria-hidden="true">{t.to}</span> <b>{pn(r.to)}</b>
                     </button>
                   ))}
+                  </div>
                 </div>
               )}
             </section>
