@@ -29,7 +29,7 @@ A log of what changed and why, for the case study. The "problem" column states d
 
 ## The answer screen
 
-- **Route board:** amber LED-style route number on a dark panel, based on the boards on the front of Chennai buses. Riders already scan for that shape, so the board is the one bold element on the screen.
+- **Route board:** the route number is the one bold element on the screen, in the mode's colour on a filled card (Material 3 since v2.5; the first version used an amber LED-style panel). For a suburban train the board shows where the train is going ("Chengalpattu"), not the railway's code ("CGL").
 - **Minutes count down live**, so the answer stays right while you wait.
 - **Mode colours and icons** (bus amber, train maroon, metro blue) let people who read less tell modes apart at a glance.
 - **Metro fare and "Scheduled time, not live"** on every answer. Honest about the data, which is what trust depends on.
@@ -132,7 +132,25 @@ An eval of 40 questions phrased the way mentors and speech-to-text actually prod
 
 Result: 40/40 on the original set, and 24/25 on 25 new questions written afterwards (the last one is a fair "Did you mean Poonamallee?"). `npm run eval` reruns it.
 
-**Names:** the screen shows full official stop names, cut with "…" when they don't fit (full name on long-press and for screen readers). Speech uses the short everyday name, because a 50-character name read aloud is hard to follow.
+**Names:** speech and screen both use the short everyday stop name. When the feed gives a stop a second local name, the screen adds it in brackets: "Concorde (Chellammal College)" instead of the feed's "Concorde Or Chellammal College". (Before v2.7 the screen showed the official names, such as "Thiyagarayanagar Terminus" for T. Nagar Bus Stand, which riders don't recognise.)
+
+## v2.7: Fixes from reviewing the live app
+
+| Change | Problem it solves |
+|---|---|
+| When the asked-for train or metro needs a change and is much slower (15+ min, and 40% longer than the fastest ride), answer with the faster ride and say why: "The bus is faster here: the train needs a change and takes about 48 minutes longer." | "Velachery train" from Guindy gave a 67-minute trip via Chennai Fort. A local knows the bus takes 10 minutes, so that answer cost trust. |
+| Suburban trains are shown by destination ("Chengalpattu", "the Velachery train"), never by code ("CGL", "TBM") | Riders read the destination on the train and the station board. |
+| Every change step says where to board, and the platform sits on its own line | The change step said "Change to the train" with no boarding stop, and "· Platform 2" floated on a line of its own. |
+| Short stop names on screen, with the second local name in brackets | Feed names like "Concorde Or Chellammal College" and "Thiyagarayanagar Terminus" don't match what riders asked for. |
+| In Tamil, stations and bus stands get Tamil names when their area has one ("தாம்பரம் ரயில் நிலையம்") | The Tamil screen showed "Tambaram station" in English. Small bus stops still keep their English signboard names. |
+| Tap lists leave out the place already set for the other end of the trip | It offered T. Nagar as the starting point for a trip to T. Nagar. |
+| "Where are you now?" and "Where do you want to go?" show place buttons straight away | Buttons only appeared after the mic failed. |
+| "Due now" in place of "Due"; still not a bare "Now", which reads as live tracking | "Due" is transit jargon. |
+| "Other ways" says when an option gets there later than the main answer ("gets there 20 min later") | Two buses leaving in the same minute made the main pick look random. |
+| Times are always worked out in India time, whatever the device's time zone | A phone or laptop set to another zone (a judge abroad, a cloud test browser) got the wrong departures. |
+| Hover shading only on devices that really hover | On phones, the last tapped button stayed grey. |
+
+**Known limit:** an area covers stops up to about 1.6 km from its centre, so a bus to "Velachery" can end at Velachery Check Post, at the Guindy end of Velachery. Tightening area radii needs care, because it changes answers across the city.
 
 ## v2.5: Minimalist Material 3
 

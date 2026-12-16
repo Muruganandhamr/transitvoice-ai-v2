@@ -43,7 +43,7 @@ const en = {
   // Board
   mode: { bus: 'Bus', train: 'Train', metro: 'Metro', walk: 'Walk' },
   line: id => id,
-  due: 'Due', min: 'min', sched: 'Timetable, not live', answer: 'Answer', hearAgain: 'Hear the answer again',
+  due: 'Due now', min: 'min', trainTo: x => `Train to ${x}`, sched: 'Timetable, not live', answer: 'Answer', hearAgain: 'Hear the answer again',
   toPlace: p => `to ${p}`,
   youCanAsk: 'You can ask',
   helpList: ['“When is the next bus to T. Nagar?”', '“How do I go to Velachery?”', '“Which platform for the train to Tambaram?”', '“Next metro to Airport”', '“When is the last bus to Avadi?”', '“Koyambedu bus eppo varum?”'],
@@ -54,11 +54,13 @@ const en = {
   lastToday: m => `Last ${m.toLowerCase()} today`, alreadyLeft: 'Already left', leavesIn: m => `Leaves in ${m} min`,
   changes: n => (n ? `${n} ${plural(n, 'change', 'changes')}` : 'Direct'), minTrip: 'min trip',
   leavesAt: t => `Leaves at ${t}`, leavesAbout: m => `Leaves in about ${m} min`,
-  what: (mode, id) => (mode === 'bus' ? `bus ${id}` : mode === 'metro' ? `${id} Line metro` : 'the train'),
+  what: (mode, id) => (mode === 'bus' ? `bus ${id}` : mode === 'metro' ? `${id} Line metro` : `the ${id} train`),
   take: w => `Take ${w}`, changeTo: w => `Change to ${w}`, platform: p => `Platform ${p}`,
   walkTo: (m, s) => `Walk ${m} min to ${s}`, getOn: s => <>Get on at {s}</>, getOnB: s => <>Get on at <b>{s}</b></>, getOff: s => `Get off at ${s}`,
   walkMin: m => ` (${m} min walk)`,
-  noDirect: m => `No direct ${m} · fastest other way`, platformMissing: 'Platform not listed, check the board',
+  noDirect: m => `No direct ${m} · fastest other way`,
+  fasterThan: (m, asked, n) => `${m} is faster · ${asked.toLowerCase()} takes ${n} min longer`,
+  arrivesLater: n => `gets there ${n} min later`, platformMissing: 'Platform not listed, check the board',
   atStation: s => `At ${s}`, goingTowards: s => `Going towards ${s}`,
   nextAt: t => `Next one at ${t}`, nextIn: m => `Next one in ${m} min`, aboutFare: f => `About ₹${f}`,
   note: n => n,
@@ -75,7 +77,8 @@ const en = {
 const MODE_TA = { bus: 'பேருந்து', train: 'ரயில்', metro: 'மெட்ரோ', walk: 'நடை' };
 const LINE_TA = { Blue: 'நீலம்', Green: 'பச்சை', Yellow: 'மஞ்சள்', 'Green–Blue': 'பச்சை–நீலம்' };
 const NOTE_TA = { Cheapest: 'குறைந்த கட்டணம்', 'Usually cheapest': 'பொதுவாக குறைந்த கட்டணம்', 'No direct bus': 'நேரடி பேருந்து இல்லை',
-  'No direct train': 'நேரடி ரயில் இல்லை', 'No direct metro': 'நேரடி மெட்ரோ இல்லை' };
+  'No direct train': 'நேரடி ரயில் இல்லை', 'No direct metro': 'நேரடி மெட்ரோ இல்லை',
+  'Faster than the train': 'ரயிலை விட வேகம்', 'Faster than the metro': 'மெட்ரோவை விட வேகம்' };
 
 const ta = {
   setWhere: 'நீங்கள் எங்கே இருக்கிறீர்கள்?',
@@ -116,7 +119,7 @@ const ta = {
   choice: c => ({ Yes: 'ஆம்', No: 'இல்லை' }[c] || c),
   mode: MODE_TA,
   line: id => LINE_TA[id] || id,
-  due: 'வருகிறது', min: 'நிமி', sched: 'அட்டவணை நேரம்', answer: 'பதில்', hearAgain: 'பதிலை மீண்டும் கேளுங்கள்',
+  due: 'வருகிறது', min: 'நிமி', trainTo: x => `${x} ரயில்`, sched: 'அட்டவணை நேரம்', answer: 'பதில்', hearAgain: 'பதிலை மீண்டும் கேளுங்கள்',
   toPlace: p => `→ ${p}`,
   youCanAsk: 'நீங்கள் கேட்கலாம்',
   helpList: ['“தி. நகருக்கு அடுத்த பஸ் எப்போ வரும்?”', '“வேளச்சேரிக்கு எப்படி போகணும்?”', '“தாம்பரம் ட்ரெயின் எந்த பிளாட்பார்ம்?”', '“விமான நிலையத்துக்கு அடுத்த மெட்ரோ”', '“ஆவடிக்கு கடைசி பஸ் எப்போ?”', '“கோயம்பேடு பஸ் எப்போ வரும்?”'],
@@ -127,11 +130,13 @@ const ta = {
   lastToday: m => `கடைசி ${m}`, alreadyLeft: 'கிளம்பிவிட்டது', leavesIn: m => `${m} நிமிடத்தில் கிளம்பும்`,
   changes: n => (n ? `${n} மாற்றம்` : 'நேரடி'), minTrip: 'நிமி',
   leavesAt: t => `${t} மணிக்கு கிளம்பும்`, leavesAbout: m => `${m} நிமிடத்தில் கிளம்பும்`,
-  what: (mode, id) => (mode === 'bus' ? id : mode === 'metro' ? `${LINE_TA[id] || id} மெட்ரோ` : 'ரயில்'),
+  what: (mode, id) => (mode === 'bus' ? id : mode === 'metro' ? `${LINE_TA[id] || id} மெட்ரோ` : `${id} ரயில்`),
   take: w => w, changeTo: w => `${w} க்கு மாறவும்`, platform: p => `நடைமேடை ${p}`,
   walkTo: (m, s) => `${m} நிமி நடை → ${s}`, getOn: s => <>ஏறு: {s}</>, getOnB: s => <>ஏறு: <b>{s}</b></>, getOff: s => `இறங்கு: ${s}`,
   walkMin: m => ` · ${m} நிமி நடை`,
-  noDirect: m => `நேரடி ${m} இல்லை · வேகமான வேறு வழி`, platformMissing: 'நடைமேடை தெரியவில்லை, பலகையைப் பாருங்கள்',
+  noDirect: m => `நேரடி ${m} இல்லை · வேகமான வேறு வழி`,
+  fasterThan: (m, asked, n) => `${m} வேகம் · ${asked} ${n} நிமி கூடுதல்`,
+  arrivesLater: n => `${n} நிமி தாமதமாகச் சேரும்`, platformMissing: 'நடைமேடை தெரியவில்லை, பலகையைப் பாருங்கள்',
   atStation: s => s, goingTowards: s => `→ ${s}`,
   nextAt: t => `அடுத்தது ${t}`, nextIn: m => `அடுத்தது ${m} நிமி`, aboutFare: f => `₹${f}`,
   note: n => n.split(' · ').map(x => NOTE_TA[x] || x.replace(/^Estimated (\w+ )?times$/, 'மதிப்பீட்டு நேரங்கள்')).join(' · '),
@@ -152,5 +157,16 @@ export function placeNamer(net, lang) {
   if (lang !== 'ta') return n => n;
   const byName = new Map();
   for (const p of net.places || []) if (p.ta) for (const n of [p.name, ...(p.aliases || [])]) byName.set(n.toLowerCase(), p.ta);
-  return n => (n && byName.get(String(n).toLowerCase())) || n;
+  // "Tambaram station" -> "தாம்பரம் ரயில் நிலையம்", "T. Nagar Bus Stand" -> "தி. நகர் பேருந்து நிலையம்".
+  const SUFFIX = [[/ station$/i, ' ரயில் நிலையம்'], [/ bus (stand|terminus)$/i, ' பேருந்து நிலையம்'], [/ metro( station)?$/i, ' மெட்ரோ']];
+  return n => {
+    if (!n) return n;
+    const hit = byName.get(String(n).toLowerCase());
+    if (hit) return hit;
+    for (const [re, ta] of SUFFIX) {
+      const base = byName.get(String(n).replace(re, '').toLowerCase());
+      if (re.test(n) && base) return base + ta;
+    }
+    return n;
+  };
 }

@@ -246,7 +246,9 @@ test('long plans: only the first step is spoken, the rest is on screen', () => {
 
 test('screen shows the full official name; speech keeps it short', () => {
   const r = say(initialState('s:adyar-depot'), 'next bus to Presidency College');
-  assert.match(r.reply.card.to, / Or /);          // "Kannagi Statue Or Presidency College"
+  // Feed name "Kannagi Statue Or Presidency College" shows as "Kannagi Statue (Presidency College)".
+  assert.match(r.reply.card.to, /\(Presidency College\)/);
+  assert.doesNotMatch(r.reply.card.to, / Or /);
   assert.doesNotMatch(r.reply.speech, / Or /);
 });
 
@@ -302,7 +304,8 @@ test('metro to a place with no metro station: rides the metro to the nearest sta
   const r = say(initialState('p:koyambedu'), 'metro to T Nagar');
   const c = r.reply.card;
   const modes = c.kind === 'plan' ? c.legs.map(l => l.mode) : [c.mode];
-  assert.ok(modes.includes('metro'), JSON.stringify(c));
+  // Either the metro, or (when the metro needs a change and is far slower) a faster ride that says so.
+  assert.ok(modes.includes('metro') || (c.faster && /metro/.test(r.reply.speech)), JSON.stringify(c));
 });
 
 test('"cheapest" changes the pick and says what it is based on', () => {
@@ -394,4 +397,32 @@ test('Tamil origin and destination: "from Tambaram to Beach" by train', () => {
   const r = say(initialState(), 'தாம்பரத்திலிருந்து பீச்சுக்கு ட்ரெயின்');
   assert.equal(r.reply.card.mode, 'train');
   assert.match(r.reply.speech, /Beach/);
+});
+
+// ---------- v2.7: live-app review fixes ----------
+test('a train trip far slower than the bus is not the answer; the reply says the bus is faster', () => {
+  const r = say(initialState('p:guindy'), 'velachery train eppo', at(21, 40));
+  const c = r.reply.card;
+  const total = c.kind === 'plan' ? c.total : c.wait + c.ride;
+  assert.ok(total < 45, `still a ${Math.round(total)} min trip: ${JSON.stringify(c)}`);
+  assert.match(r.reply.speech, /faster/);
+});
+
+test('train boards show where the train goes, never the operator code', () => {
+  const r = say(initialState('p:guindy'), 'train to Tambaram', at(10));
+  const c = r.reply.card;
+  const ids = c.kind === 'plan' ? c.legs.filter(l => l.mode === 'train').map(l => l.id) : [c.id];
+  for (const id of ids) assert.doesNotMatch(id, /^[A-Z]{2,4}$/, JSON.stringify(c));
+});
+
+test('other ways say how much later they arrive than the main answer', () => {
+  const r = say(initialState('p:guindy'), 'next bus to T. Nagar');
+  for (const o of r.reply.card.options) assert.ok(o.later >= 0, JSON.stringify(o));
+});
+
+test('"now" is India time even when the device clock is set to another zone', async () => {
+  const { minutesOf, weekdayOf } = await import('../src/lib/network.js');
+  const d = new Date('2026-12-16T16:12:00Z'); // 9:42 pm Wednesday in Chennai
+  assert.equal(Math.floor(minutesOf(d)), 21 * 60 + 42);
+  assert.equal(weekdayOf(d), 2);
 });
