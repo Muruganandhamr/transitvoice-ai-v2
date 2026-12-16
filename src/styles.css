@@ -43,7 +43,10 @@ h1, h2, h3, p { margin: 0; }
 :is(.chip, .example, .recent, .choice, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .mic)::after {
   content: ''; position: absolute; inset: 0; background: currentColor; opacity: 0; transition: opacity .15s ease; pointer-events: none; border-radius: inherit;
 }
-:is(.chip, .example, .recent, .choice, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .mic):hover::after { opacity: .08; }
+/* Hover only on devices that really hover: on phones a tapped button would otherwise stay shaded. */
+@media (hover: hover) {
+  :is(.chip, .example, .recent, .choice, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .mic):hover::after { opacity: .08; }
+}
 :is(.chip, .example, .recent, .choice, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .mic):active::after { opacity: .12; }
 
 /* Layout */
@@ -86,6 +89,15 @@ h1, h2, h3, p { margin: 0; }
   background: var(--md-sys-color-surface-container-low); color: var(--c); font-size: var(--label-l); font-weight: 700; text-align: left;
 }
 .recents { margin-top: 8px; }
+/* Recent trips header doubles as the expand/collapse control (48px tall touch target). */
+.recents h2 { margin-bottom: 2px; }
+.recents-toggle {
+  display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; color: inherit;
+}
+.recents-toggle .chev { width: 24px; height: 24px; transition: transform .2s; }
+.recents-toggle[aria-expanded="true"] .chev { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .recents-toggle .chev { transition: none; } }
 /* List items */
 .recent {
   display: flex; align-items: center; gap: 16px; width: 100%; min-height: 56px; padding: 8px 4px; border: 0; border-radius: var(--shape-m);
@@ -132,6 +144,9 @@ h1, h2, h3, p { margin: 0; }
 .board-route { font-size: var(--display-m); line-height: 1; font-weight: 700; color: var(--md-sys-color-primary); white-space: nowrap; letter-spacing: -.01em; }
 .board-bus .board-route { color: var(--md-custom-bus); }
 .board-train .board-route { color: var(--md-custom-train); }
+/* A train shows where it is going ("Chengalpattu"), which is longer than a bus number. */
+.board-route.board-route-name { font-size: calc(var(--display-m) * .62); white-space: normal; line-height: 1.1; min-width: 0; }
+html:lang(ta) .board-route.board-route-name { font-size: calc(var(--display-m) * .46); }
 .board-min { font-size: var(--display-l); font-weight: 700; line-height: .95; white-space: nowrap; letter-spacing: -.02em; }
 .board-min small { font-size: .34em; font-weight: 400; margin-left: .15em; letter-spacing: 0; color: var(--c2); }
 .board-time { font-size: var(--display-m); }
@@ -199,7 +214,8 @@ html:lang(ta) .board-min small { font-size: .32em; }
 .other { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 0; border-top: 1px solid var(--line); font-size: var(--body-m); }
 .other .mode-3d { width: 1.8em; height: 1.8em; }
 .other b { font-size: var(--title-m); }
-.other .dim { margin-left: auto; text-align: right; max-width: 45%; }
+/* When and where on two lines, so a long train name never squeezes them into a column of words. */
+.other-when { display: flex; flex-direction: column; min-width: 0; margin-left: auto; text-align: right; }
 
 /* Choices (did you mean / which one) */
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

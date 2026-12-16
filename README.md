@@ -63,7 +63,7 @@ See `docs/DESIGN_DECISIONS.md` (v2.0 section) for the reasoning.
 - Current stop from GPS or a one-time pick, so it rarely has to ask "Which stop are you at?"
 - Live captions while you speak, start and end tones, and tap to interrupt
 - "You said ..." with one-tap **Fix**, plus **Type** for loud places
-- Route-board answer with a live countdown, fare estimate and other options
+- Route-board answer with a live countdown, metro fare and other options
 - Chennai Metro (Blue and Green lines), and "next metro to ..." picks the metro
 - "Alert me" reminder with sound and vibration
 - Tamil captions on every answer, and spoken Tamil when the device has a Tamil voice

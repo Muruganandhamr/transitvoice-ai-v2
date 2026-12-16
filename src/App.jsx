@@ -303,6 +303,11 @@ function Main({ net }) {
   const card = view.card;
   const hasAnswer = Boolean(card || view.speech || heard);
   const rideCard = card && ['next', 'plan', 'platform', 'last'].includes(card.kind);
+  // Tap lists never offer the place already set for the other end ("from T. Nagar" when going to T. Nagar).
+  const slots = dialog.current.slots;
+  const otherEnd = view.ask === 'origin' ? slots.destination : slots.origin ?? prefs.origin;
+  const otherName = typeof otherEnd === 'string' ? norm(refName(net, otherEnd)) : '';
+  const chips = (view.chips || []).filter(c => !otherName || !(otherName === norm(c) || otherName.startsWith(`${norm(c)} `)));
 
   return (
     <div className={`shell text-${prefs.textSize} ${presenter ? 'with-presenter' : ''}`}>
@@ -346,12 +351,22 @@ function Main({ net }) {
               </div>
               {recents.length > 0 && (
                 <div className="recents">
-                  <h2>{t.recent}</h2>
+                  {/* Collapsible, so a returning rider can hide the list and keep the home screen to the mic
+                      and examples. The choice is remembered. A real button, so it works with a screen reader. */}
+                  <h2>
+                    <button className="recents-toggle" aria-expanded={prefs.recentsOpen} aria-controls="recent-list"
+                      onClick={() => setPrefs(p => ({ ...p, recentsOpen: !p.recentsOpen }))}>
+                      {t.recentCount(recents.length)}
+                      <Icon name="drop" className="chev" />
+                    </button>
+                  </h2>
+                  <div id="recent-list" hidden={!prefs.recentsOpen}>
                   {recents.map(r => (
                     <button key={`${r.from}>${r.to}`} className="recent" onClick={() => handle(`next bus to ${r.to} from ${r.from}`, 1, 'tap')}>
                       {pn(r.from)} <span aria-hidden="true">{t.to}</span> <b>{pn(r.to)}</b>
                     </button>
                   ))}
+                  </div>
                 </div>
               )}
             </section>
@@ -401,10 +416,13 @@ function Main({ net }) {
                       <summary>{t.otherWays(card.options.length)}</summary>
                       {card.options.map(o => (
                         <div className="other" key={o.id}>
-                          <ModeTag mode={o.mode} t={t} />
-                          <b>{t.line(o.id)}</b>
-                          <span>{o.at ? t.atTime(o.at) : t.inAbout(Math.max(1, Math.round(o.wait - elapsed)))}</span>
-                          <span className="dim clip" title={o.towards || o.from}>{o.towards ? t.towards(pn(o.towards)) : t.fromStop(pn(o.from))}</span>
+                          <ModeTag mode={o.mode} t={t} iconOnly />
+                          <b>{t.line(pn(o.id))}</b>
+                          <span className="other-when">
+                            <span>{o.at ? t.atTime(o.at) : t.inAbout(Math.max(1, Math.round(o.wait - elapsed)))}</span>
+                            <span className="dim clip" title={o.towards || o.from}>{o.towards ? t.towards(pn(o.towards))
+                              : o.later >= 2 && o.from === card.from ? t.arrivesLater(o.later) : t.fromStop(pn(o.from))}</span>
+                          </span>
                         </div>
                       ))}
                     </details>
@@ -414,11 +432,11 @@ function Main({ net }) {
 
               {view.error && <p className="error" role="alert">{view.error}</p>}
 
-              {view.chips && (
+              {chips.length > 0 && (
                 <div className="fallback">
                   <h2>{view.ask === 'origin' ? t.orTapWhereNow : t.orTapWhereGo}</h2>
                   <div className="stop-grid">
-                    {view.chips.map(c => (
+                    {chips.map(c => (
                       <button key={c} className="chip" onClick={() => handle(view.ask === 'origin' ? `from ${c}` : `to ${c}`, 1, 'tap')}>{pn(c)}</button>
                     ))}
                   </div>

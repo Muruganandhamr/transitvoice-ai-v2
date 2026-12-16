@@ -222,9 +222,11 @@ function runQuery(state, ctx) {
   // With a mode asked for, plan with that mode only first; another mode only if it has none.
   const viaPlan = () => {
     const own = mode && mode !== 'bus' ? planTrip(net, A, B, now, weekday, { mode }) : null;
-    const trip = own && own.dep - now <= 120 ? own : planTrip(net, A, B, now, weekday);
+    const any = own ? planTrip(net, A, B, now, weekday) : null;
+    const slow = own && any && any.dep - now <= 120 ? slowerBy(own, any, now) : 0;
+    const trip = own && own.dep - now <= 120 && !slow ? own : any || planTrip(net, A, B, now, weekday);
     if (!trip || trip.dep - now > 120) return night();
-    return remember(trip.legs.find(l => l.mode !== 'walk'), R.plan(net, trip, B, now, mode, opt));
+    return remember(trip.legs.find(l => l.mode !== 'walk'), R.plan(net, trip, B, now, mode, { ...opt, slowerBy: slow }));
   };
   if (intent === 'plan' && pref !== 'cheapest') return viaPlan();
 
@@ -263,10 +265,29 @@ function runQuery(state, ctx) {
   if (mode && mode !== 'bus') {
     // No direct metro/train: a metro/train trip with a change beats switching to a bus.
     const own = planTrip(net, A, B, now, weekday, { mode });
-    if (own && own.dep - now <= 120) return remember(own.legs.find(l => l.mode !== 'walk'), R.plan(net, own, B, now, mode, opt));
+    if (own && own.dep - now <= 120) {
+      // A direct ride of another mode (usually a bus) that is much faster wins, and says so.
+      const slow = opts.length ? slowerBy(own, opts[0], now) : 0;
+      if (slow) return remember(opts[0], R.next(net, opts[0], opts.slice(1), A, B, now, mode, { ...opt, slowerBy: slow }));
+      if (!opts.length) {
+        const any = planTrip(net, A, B, now, weekday);
+        const slow2 = any && any.dep - now <= 120 ? slowerBy(own, any, now) : 0;
+        if (slow2) return remember(any.legs.find(l => l.mode !== 'walk'), R.plan(net, any, B, now, mode, { ...opt, slowerBy: slow2 }));
+      }
+      return remember(own.legs.find(l => l.mode !== 'walk'), R.plan(net, own, B, now, mode, opt));
+    }
   }
   if (!opts.length) return viaPlan();
   return remember(opts[0], R.next(net, opts[0], opts.slice(1), A, B, now, mode, opt));
+}
+
+// A train or metro trip that needs a change can take far longer than the bus that goes straight
+// there (Guindy to Velachery: about an hour by train via Chennai Fort). Locals know that, so when the
+// asked-for mode is much slower, answer with the faster ride and say why. Returns minutes slower, or 0.
+export function slowerBy(own, fastest, now) {
+  if (!own || !fastest) return 0;
+  const diff = own.arr - fastest.arr;
+  return diff >= Math.max(15, 0.4 * (fastest.arr - now)) ? diff : 0;
 }
 
 const ask = (state, slot, reply) => ok({ ...state, pending: { type: 'slot', slot } }, reply);

@@ -16,13 +16,24 @@ export function ModeTag({ mode, t = strings('en'), iconOnly = false }) {
 export { ModeIcon3D as ModeIcon };
 
 // Minutes left, counted down live from when the answer arrived. These are timetable times, so the
-// board never says "Now" (that reads as live tracking); it says "Due".
+// board never says a bare "Now" (that reads as live tracking); it says "Due now".
 const left = (wait, elapsed) => Math.max(0, wait - elapsed);
 function Minutes({ value, t }) {
   const m = Math.round(value);
   if (m <= 0) return <span className={`board-min${t.due.length > 4 ? ' board-due-long' : ''}`}>{t.due}</span>;
   return <span className="board-min">{m}<small> {t.min}</small></span>;
 }
+// The big route mark: a bus number, a metro line colour, or for a suburban train the place it is
+// going to (riders read the destination, not the operator's code). Names get a smaller size.
+function RouteId({ mode, id, t, pn }) {
+  const shown = t.line(pn(String(id)));
+  const label = mode === 'metro' ? `${id} Line` : mode === 'train' ? t.trainTo(shown) : `Route ${id}`;
+  return (
+    <span className={`board-route line-${String(id).toLowerCase().replace(/[^a-z]+/g, '-')}${shown.length > 4 ? ' board-route-name' : ''}`}
+      aria-label={label}>{shown}</span>
+  );
+}
+
 const Sched = ({ t }) => <p className="board-sched">{t.sched}</p>;
 
 // The board is plain content, so screen readers read the route, time and stop. Tapping anywhere on
@@ -68,7 +79,7 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, t =
       {card.first ? (
         <>
           <div className="board-main">
-            <span className="board-route" aria-label={card.first.id}>{t.line(card.first.id)}</span>
+            <RouteId mode={card.first.mode} id={card.first.id} t={t} pn={pn} />
             <span className="board-min board-time">{card.first.at}</span>
           </div>
           <p className="board-sub">{t.firstMode(t.mode[card.first.mode], card.first.tomorrow)}</p>
@@ -85,7 +96,7 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, t =
         {dest}
       </div>
       <div className="board-main">
-        <span className="board-route" aria-label={card.id}>{t.line(card.id)}</span>
+        <RouteId mode={card.mode} id={card.id} t={t} pn={pn} />
         <span className="board-min board-time">{card.at}</span>
       </div>
       <p className="board-sub">{card.gone ? t.alreadyLeft : t.leavesIn(Math.max(1, Math.round(left(card.wait, elapsed))))}</p>
@@ -108,15 +119,16 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, t =
       <ol className="legs">
         {card.legs.map((l, i) => {
           const first = i === card.legs.findIndex(x => x.mode !== 'walk');
-          const what = t.what(l.mode, l.id);
+          const what = t.what(l.mode, pn(l.id));
           return (
             <li key={i}>
               <ModeTag mode={l.mode} t={t} iconOnly />
               {l.mode === 'walk'
                 ? <span className="leg-text"><span className="clip" title={l.to}>{t.walkTo(l.minutes, pn(l.to))}</span></span>
                 : <span className="leg-text">
-                    <b>{first ? t.take(what) : t.changeTo(what)}</b>{l.platform ? <span className="dim"> · {t.platform(l.platform)}</span> : null}
-                    {first && <span className="leg-off clip" title={l.from}>{t.getOn(pn(l.from))}</span>}
+                    <b>{first ? t.take(what) : t.changeTo(what)}</b>
+                    {l.platform ? <span className="leg-off">{t.platform(l.platform)}</span> : null}
+                    <span className="leg-off clip" title={l.from}>{t.getOn(pn(l.from))}</span>
                     <span className="leg-off clip" title={l.to}>{t.getOff(pn(l.to))}</span>
                   </span>}
             </li>
@@ -131,14 +143,16 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, t =
   const next = card.nextAt ? t.nextAt(card.nextAt) : card.next != null ? t.nextIn(Math.max(1, Math.round(left(card.next, elapsed)))) : '';
   return (
     <Board ref={ref} className={`board board-${card.mode}`} onReplay={onReplay} t={t}>
-      {card.switched && <p className="board-note">{t.noDirect(t.mode[card.switched] || card.switched)}</p>}
+      {card.switched && <p className="board-note">{card.faster
+        ? t.fasterThan(t.mode[card.mode], t.mode[card.switched] || card.switched, card.faster)
+        : t.noDirect(t.mode[card.switched] || card.switched)}</p>}
       {card.note && <p className="board-note">{t.note(card.note)}</p>}
       <div className="board-top">
         <ModeTag mode={card.mode} t={t} />
         {dest}
       </div>
       <div className="board-main">
-        <span className={`board-route line-${String(card.id).toLowerCase().replace(/[^a-z]+/g, '-')}`} aria-label={card.mode === 'metro' ? `${card.id} Line` : `Route ${card.id}`}>{t.line(card.id)}</span>
+        <RouteId mode={card.mode} id={card.id} t={t} pn={pn} />
         {card.at ? <span className="board-min board-time">{card.at}</span> : <Minutes value={left(card.wait, elapsed)} t={t} />}
       </div>
       {card.kind === 'platform' || card.platform ? (
@@ -148,7 +162,7 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, t =
       {card.from && card.kind !== 'platform' && (
         <>
           <p className="board-sub clip" title={card.from}>{t.getOnB(pn(card.from))}{card.walk ? t.walkMin(card.walk) : ''}</p>
-          {card.towards && <p className="board-sub dim clip" title={card.towards}>{t.goingTowards(pn(card.towards))}</p>}
+          {card.towards && card.mode !== 'train' && <p className="board-sub dim clip" title={card.towards}>{t.goingTowards(pn(card.towards))}</p>}
         </>
       )}
       <p className="board-sub dim">

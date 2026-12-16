@@ -10,7 +10,8 @@ function write(obj) {
 }
 
 // voice: the language the mic listens for ('en' = English with Tamil words, 'ta' = Tamil).
-export const DEFAULT_PREFS = { textSize: 'large', rate: 'normal', voice: 'en', origin: null };
+// recentsOpen: whether the Recent trips list on the home screen is expanded (remembered).
+export const DEFAULT_PREFS = { textSize: 'large', rate: 'normal', voice: 'en', origin: null, recentsOpen: true };
 
 export const loadPrefs = () => ({ ...DEFAULT_PREFS, ...(read().prefs || {}) });
 export const savePrefs = prefs => write({ ...read(), prefs });
