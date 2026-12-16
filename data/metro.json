@@ -1,0 +1,112 @@
+{
+  "_about": [
+    "Chennai Metro service, typed in from CMRL's 'First and last train timings' sheet, w.e.f. 24 November 2026.",
+    "CMRL publishes first and last trains plus how often trains run in each part of the day, not a minute-by-minute timetable,",
+    "so scripts/build-network.mjs turns this into trips: one train every 'every' minutes from the first train to the last.",
+    "Stations are listed in order. A name matches a CMRL station in the GTFS feed; an object adds a station the feed does not have.",
+    "Minutes between stations come from the feed where it has them, otherwise from the distance ('min' overrides both).",
+    "Update this file when CMRL publishes a new sheet, then run: npm run data:build"
+  ],
+  "source": "CMRL First and last train timings (terminal), w.e.f. 24.11.2026",
+  "lines": {
+    "blue": {
+      "label": "Blue",
+      "stations": [
+        "WIMCO NAGAR DEPOT STATION", "WIMCO NAGAR METRO", "THIRUVOTRIYUR METRO", "THIRUVOTRIYUR THERADI METRO",
+        "KALADIPET METRO", "TOLLGATE METRO", "NEW WASHERMENPET METRO", "TONDIARPET METRO", "THIYAGARAYA COLLEGE METRO",
+        "WASHERMENPET METRO", "MANNADI", "HIGH COURT", "PURATCHI THALAIVAR DR.M.G.RAMACHANDRAN CENTRAL METRO",
+        "GOVERNMENT ESTATE", "LIC", "THOUSAND LIGHTS", "AG-DMS", "TEYNAMPET", "NANDANAM", "SAIDAPET METRO",
+        "LITTLE MOUNT", "GUINDY METRO", "ARIGNAR ANNA ALANDUR", "NANGANALLUR ROAD", "MEENAMBAKKAM METRO", "AIRPORT"
+      ]
+    },
+    "blue-loop": {
+      "label": "Blue",
+      "_note": "Weekday peak short loop: Washermenpet to Alandur via Central, AG-DMS and Guindy, so trains come every 3 minutes there.",
+      "stations": [
+        "WASHERMENPET METRO", "MANNADI", "HIGH COURT", "PURATCHI THALAIVAR DR.M.G.RAMACHANDRAN CENTRAL METRO",
+        "GOVERNMENT ESTATE", "LIC", "THOUSAND LIGHTS", "AG-DMS", "TEYNAMPET", "NANDANAM", "SAIDAPET METRO",
+        "LITTLE MOUNT", "GUINDY METRO", "ARIGNAR ANNA ALANDUR"
+      ]
+    },
+    "green": {
+      "label": "Green",
+      "stations": [
+        "PURATCHI THALAIVAR DR.M.G.RAMACHANDRAN CENTRAL METRO", "EGMORE METRO", "NEHRU PARK", "KILPAUK", "PACHAIYAPPA",
+        "SHENOY NAGAR", "ANNA NAGAR EAST", "ANNA NAGAR TOWER", "THIRUMANGALAM", "KOYAMBEDU",
+        "PURATCHI THALAIVI DR.J.JAYALALITHAA CMBT METRO", "ARUMBAKKAM", "VADAPALANI", "ASHOK NAGAR", "EKKATTUTHANGAL",
+        "ARIGNAR ANNA ALANDUR", "ST.THOMAS MOUNT"
+      ]
+    },
+    "inter": {
+      "label": "Green–Blue",
+      "_note": "Inter-corridor: Chennai Central to Airport via Egmore, CMBT and Alandur.",
+      "stations": [
+        "PURATCHI THALAIVAR DR.M.G.RAMACHANDRAN CENTRAL METRO", "EGMORE METRO", "NEHRU PARK", "KILPAUK", "PACHAIYAPPA",
+        "SHENOY NAGAR", "ANNA NAGAR EAST", "ANNA NAGAR TOWER", "THIRUMANGALAM", "KOYAMBEDU",
+        "PURATCHI THALAIVI DR.J.JAYALALITHAA CMBT METRO", "ARUMBAKKAM", "VADAPALANI", "ASHOK NAGAR", "EKKATTUTHANGAL",
+        "ARIGNAR ANNA ALANDUR", "NANGANALLUR ROAD", "MEENAMBAKKAM METRO", "AIRPORT"
+      ]
+    },
+    "yellow": {
+      "label": "Yellow",
+      "_note": "Corridor 4, open from Poonamallee Bypass to Vadapalani since October 2026. Station positions from Wikipedia and nearby MTC stops; minutes between stations are estimated from distance.",
+      "stations": [
+        { "id": "CMRL-Y01", "name": "Poonamallee Bypass", "lat": 13.0480, "lng": 80.0818 },
+        { "id": "CMRL-Y02", "name": "Poonamallee Bus Stand", "lat": 13.0516, "lng": 80.0950 },
+        { "id": "CMRL-Y03", "name": "Poonamallee Government Hospital", "lat": 13.0502, "lng": 80.0993 },
+        { "id": "CMRL-Y04", "name": "Karayanchavadi", "lat": 13.0468, "lng": 80.1115 },
+        { "id": "CMRL-Y05", "name": "Kumananchavadi", "lat": 13.0440, "lng": 80.1153 },
+        { "id": "CMRL-Y06", "name": "Kattupakkam", "lat": 13.0408, "lng": 80.1283 },
+        { "id": "CMRL-Y07", "name": "Iyyapanthangal", "lat": 13.0377, "lng": 80.1346 },
+        { "id": "CMRL-Y08", "name": "Thelliyaragaram", "lat": 13.0369, "lng": 80.1417 },
+        { "id": "CMRL-Y09", "name": "Porur Bypass", "lat": 13.0363, "lng": 80.1502 },
+        { "id": "CMRL-Y10", "name": "Porur Junction", "lat": 13.0346, "lng": 80.1561 },
+        "VADAPALANI"
+      ]
+    }
+  },
+  "_bands": "Each band is [from, to, every N minutes]. Before the first band or after the last, the nearest band's gap is used.",
+  "days": {
+    "weekday": {
+      "days": ["mon", "tue", "wed", "thu", "fri"],
+      "service": [
+        { "line": "blue", "first": ["04:56", "04:51"], "last": ["23:00", "23:00"],
+          "bands": [["05:00", "08:00", 7], ["08:00", "11:00", 6], ["11:00", "17:00", 7], ["17:00", "20:00", 6], ["20:00", "22:00", 7], ["22:00", "23:00", 15]] },
+        { "line": "blue-loop", "fill": "blue", "between": [["08:00", "11:00"], ["17:00", "20:00"]] },
+        { "line": "inter", "first": ["04:55", "05:02"], "last": ["23:17", "23:08"],
+          "bands": [["05:00", "08:00", 14], ["08:00", "11:00", 12], ["11:00", "17:00", 14], ["17:00", "20:00", 12], ["20:00", "22:00", 14], ["22:00", "23:00", 30]] },
+        { "line": "green", "first": ["05:02", "05:01"], "last": ["23:00", "23:00"],
+          "bands": [["05:00", "08:00", 14], ["08:00", "11:00", 12], ["11:00", "17:00", 14], ["17:00", "20:00", 12], ["20:00", "22:00", 14], ["22:00", "23:00", 30]] },
+        { "line": "yellow", "first": ["07:00", "07:00"], "last": ["21:00", "21:00"],
+          "bands": [["07:00", "08:00", 15], ["08:00", "11:00", 10], ["11:00", "17:00", 15], ["17:00", "20:00", 10], ["20:00", "21:00", 15]] }
+      ]
+    },
+    "saturday": {
+      "days": ["sat"],
+      "service": [
+        { "line": "blue", "first": ["04:56", "04:51"], "last": ["23:00", "23:00"],
+          "bands": [["05:00", "08:00", 7], ["08:00", "11:00", 6], ["11:00", "17:00", 7], ["17:00", "20:00", 6], ["20:00", "22:00", 7], ["22:00", "23:00", 15]] },
+        { "line": "inter", "first": ["04:55", "05:02"], "last": ["23:17", "23:08"],
+          "bands": [["05:00", "08:00", 14], ["08:00", "11:00", 12], ["11:00", "17:00", 14], ["17:00", "20:00", 12], ["20:00", "22:00", 14], ["22:00", "23:00", 30]] },
+        { "line": "green", "first": ["05:02", "05:01"], "last": ["23:00", "23:00"],
+          "bands": [["05:00", "08:00", 14], ["08:00", "11:00", 12], ["11:00", "17:00", 14], ["17:00", "20:00", 12], ["20:00", "22:00", 14], ["22:00", "23:00", 30]] },
+        { "line": "yellow", "first": ["07:00", "07:00"], "last": ["21:00", "21:00"],
+          "bands": [["07:00", "08:00", 15], ["08:00", "11:00", 10], ["11:00", "17:00", 15], ["17:00", "20:00", 10], ["20:00", "21:00", 15]] }
+      ]
+    },
+    "sunday": {
+      "_note": "CMRL's Sunday / holiday timetable. The app does not know public holidays, so it is used on Sundays only.",
+      "days": ["sun"],
+      "service": [
+        { "line": "blue", "first": ["05:03", "05:02"], "last": ["23:00", "23:00"],
+          "bands": [["05:00", "12:00", 10], ["12:00", "20:00", 7], ["20:00", "22:00", 10], ["22:00", "23:00", 15]] },
+        { "line": "inter", "first": ["05:01", "04:55"], "last": ["23:07", "23:08"],
+          "bands": [["05:00", "12:00", 20], ["12:00", "20:00", 14], ["20:00", "22:00", 20], ["22:00", "23:00", 30]] },
+        { "line": "green", "first": ["04:51", "04:51"], "last": ["23:17", "23:07"],
+          "bands": [["05:00", "12:00", 20], ["12:00", "20:00", 14], ["20:00", "22:00", 20], ["22:00", "23:00", 30]] },
+        { "line": "yellow", "first": ["07:00", "07:00"], "last": ["21:00", "21:00"],
+          "bands": [["07:00", "21:00", 15]] }
+      ]
+    }
+  }
+}

@@ -9,7 +9,8 @@ const CUSTOM = [
   { name: 'bus', value: argbFromHex('#E8A100'), blend: true },
   { name: 'train', value: argbFromHex('#A33A3A'), blend: true },
   { name: 'metro', value: argbFromHex('#1E5BB8'), blend: false },
-  { name: 'metro-green', value: argbFromHex('#2E8B3E'), blend: false }
+  { name: 'metro-green', value: argbFromHex('#2E8B3E'), blend: false },
+  { name: 'metro-yellow', value: argbFromHex('#F2B705'), blend: false }
 ];
 const theme = themeFromSourceColor(argbFromHex(SEED), CUSTOM);
 const kebab = s => s.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();

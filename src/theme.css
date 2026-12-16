@@ -52,6 +52,10 @@
   --md-custom-on-metro-green: #ffffff;
   --md-custom-metro-green-container: #99f89d;
   --md-custom-on-metro-green-container: #002106;
+  --md-custom-metro-yellow: #785900;
+  --md-custom-on-metro-yellow: #ffffff;
+  --md-custom-metro-yellow-container: #ffdf9d;
+  --md-custom-on-metro-yellow-container: #251a00;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -108,5 +112,9 @@
     --md-custom-on-metro-green: #00390f;
     --md-custom-metro-green-container: #00531a;
     --md-custom-on-metro-green-container: #99f89d;
+    --md-custom-metro-yellow: #f9bd14;
+    --md-custom-on-metro-yellow: #3f2e00;
+    --md-custom-metro-yellow-container: #5b4300;
+    --md-custom-on-metro-yellow-container: #ffdf9d;
   }
   }

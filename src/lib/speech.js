@@ -22,10 +22,12 @@ export function stopListening() {
 
 // onPartial(text) fires while the person is still talking (live captions).
 // onResult(text, confidence) fires once at the end; onSilence() after `silenceMs` of nothing.
-export function listen({ onPartial, onResult, onSilence, onError, silenceMs = 6000 }) {
+// lang: 'en-IN' (English with Tamil words mixed in, written in Latin letters) or 'ta-IN'
+// (Tamil, which the browser writes in Tamil script; lib/tamil.js reads that).
+export function listen({ onPartial, onResult, onSilence, onError, silenceMs = 6000, lang = 'en-IN' }) {
   stopListening();
   rec = new SR();
-  rec.lang = 'en-IN'; // en-IN handles English mixed with romanised Tamil best
+  rec.lang = lang;
   rec.interimResults = true;
   rec.maxAlternatives = 3;
   let done = false;

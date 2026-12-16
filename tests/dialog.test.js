@@ -253,15 +253,41 @@ test('screen shows the full official name; speech keeps it short', () => {
 // ---------- v2.4: review fixes ----------
 const SUN = (h, m = 0) => ({ net, index, nowMin: h * 60 + m, weekday: 6 });
 
-test('metro runs on Sunday (missing from the source timetable), and the answer says it is estimated', () => {
+test('metro runs on Sunday from CMRL\'s own Sunday timetable, so the answer is not marked estimated', () => {
   const r = say(initialState(), 'metro from Chennai Central to Guindy', SUN(11, 40));
   assert.equal(r.reply.card.mode, 'metro');
   assert.ok(!r.reply.card.switched);
-  assert.match(r.reply.card.note, /Estimated/);
-  // Weekdays are real timetable times: no note.
+  assert.equal(r.reply.card.note, null);
   const w = say(initialState(), 'metro from Chennai Central to Guindy', at(11, 40));
   assert.equal(w.reply.card.mode, 'metro');
   assert.equal(w.reply.card.note, null);
+});
+
+// ---------- CMRL timings, w.e.f. 24 Nov 2026 (data/metro.json) ----------
+test('metro follows CMRL\'s current first and last trains, for every day type', () => {
+  const blueFromAirport = net.patterns.filter(p => p.mode === 'metro' && p.label === 'Blue' && net.stops[p.s[0]].name === 'Airport Metro');
+  const deps = day => blueFromAirport.flatMap(p => p.t.filter((_, k) => (net.services[Array.isArray(p.v) ? p.v[k] : p.v] >> day) & 1)).sort((a, b) => a - b);
+  assert.equal(clock(deps(WED)[0]), clock(4 * 60 + 51));  // weekday first train from Airport 04:51
+  assert.equal(clock(deps(6)[0]), clock(5 * 60 + 2));     // Sunday first train from Airport 05:02
+  assert.equal(deps(WED).at(-1), 23 * 60);                // last train 23:00
+});
+
+test('weekday peak: Washermenpet to Alandur short loops make the Blue Line every 3 minutes', () => {
+  const r = say(initialState(), 'next metro from Central Metro to Guindy Metro', at(9, 0));
+  assert.equal(r.reply.card.mode, 'metro');
+  assert.ok(r.reply.card.next - r.reply.card.wait <= 3 + 0.01, `gap ${r.reply.card.next - r.reply.card.wait}`);
+});
+
+test('the Yellow Line (Poonamallee Bypass to Vadapalani) answers, and only runs 7 am to 9 pm', () => {
+  const r = say(initialState(), 'next metro from Porur to Vadapalani', at(9, 0));
+  assert.equal(r.reply.card.mode, 'metro');
+  assert.equal(r.reply.card.id, 'Yellow');
+  const late = say(initialState(), 'next metro from Porur Junction Metro to Vadapalani', at(21, 30));
+  assert.notEqual(late.reply.card?.id, 'Yellow');
+});
+
+test('Avadi is not confused with Kumananchavadi or Karayanchavadi metro', () => {
+  assert.ok(net.places.find(p => p.id === 'avadi').stops.every(i => net.stops[i].mode !== 'metro'));
 });
 
 test('asking for a mode restricts the answer to that mode, alternatives included', () => {
@@ -334,4 +360,38 @@ test('an unclear answer to "Where are you now?" keeps asking for the starting po
   r = say(r.state, 'from Guindy');
   assert.equal(r.state.slots.origin, 'p:guindy');
   assert.equal(r.state.slots.destination, 'p:t-nagar');
+});
+
+// ---------- Tamil speech (mic set to Tamil: the browser writes Tamil script) ----------
+import { fromTamil, toLatin } from '../src/lib/tamil.js';
+import { tkey } from '../src/lib/parser.js';
+
+test('Tamil script becomes words the parser knows, with place endings split off', () => {
+  assert.equal(fromTamil('கிண்டிக்கு அடுத்த பஸ் எப்போ வரும்?'), 'kindi kku next bus eppo varum');
+  assert.equal(fromTamil('தாம்பரத்திலிருந்து பீச்சுக்கு ட்ரெயின்'), 'thaamparam irundhu beach kku train');
+  assert.equal(fromTamil('21ஜி எப்போ வரும்'), '21g eppo varum');
+  assert.equal(fromTamil('விமான நிலையத்துக்கு மெட்ரோ'), 'airport kku metro');
+  assert.equal(fromTamil('Guindy bus'), 'Guindy bus'); // English passes through untouched
+  assert.equal(toLatin('வேளச்சேரி'), 'velaccheri');
+});
+
+test('Tamil sound key: one Tamil letter for k/g, t/d, p/b still finds the English name', () => {
+  assert.equal(tkey('kindi'), tkey('kindy'));
+  assert.equal(tkey('koyampedu'), tkey('Koyambedu'));
+  assert.equal(tkey('thaamparam'), tkey('Tambaram'));
+  assert.equal(tkey('velaccheri'), tkey('Velachery'));
+});
+
+test('a whole Tamil conversation: question, answer, "no, I said ..." correction', () => {
+  const r = say(initialState('p:adyar'), 'கிண்டிக்கு அடுத்த பஸ் எப்போ வரும்?');
+  assert.equal(r.reply.card.kind, 'next');
+  assert.match(r.reply.speech, /Guindy/);
+  const fix = say(r.state, 'இல்லை நான் வேளச்சேரி சொன்னேன்');
+  assert.match(fix.reply.speech, /Velachery/);
+});
+
+test('Tamil origin and destination: "from Tambaram to Beach" by train', () => {
+  const r = say(initialState(), 'தாம்பரத்திலிருந்து பீச்சுக்கு ட்ரெயின்');
+  assert.equal(r.reply.card.mode, 'train');
+  assert.match(r.reply.speech, /Beach/);
 });

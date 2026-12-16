@@ -6,6 +6,7 @@
 import { parseUtterance, findPlaces, isYes, isNo, norm, parseStopsAway, slotValue, sim } from './parser.js';
 import { resolve, directOptions, planTrip, lastDeparture, platformFor, stopsAwayTime, nearestArea, km, routeAt, routeExists, nearestOnRoute, withModeStops, isEstimated, refName } from './network.js';
 import { R, POPULAR } from './reply.js';
+import { hasTamil, fromTamil } from './tamil.js';
 
 export const CONFIDENCE_MIN = 0.6; // speech engine confidence below this: repeat back, never guess
 export const MATCH_SURE = 0.92;    // place-name match below this: "Did you mean ...?"
@@ -31,9 +32,11 @@ export function onSilence(state) {
 }
 
 export function respond(state, { text, confidence = 1 }, ctx) {
-  const t = norm(text);
+  // Tamil speech arrives in Tamil script: turn it into the romanised words the parser knows.
+  const tamil = hasTamil(text);
+  const t = norm(tamil ? fromTamil(text) : text);
   if (!t) return onSilence(state);
-  const p = parseUtterance(t, ctx.index, ctx.nowMin);
+  const p = parseUtterance(t, ctx.index, ctx.nowMin, { tamil });
 
   if (p.intent === 'reset') return ok(initialState(state.slots.origin), R.welcome());
   if (p.intent === 'thanks' && !p.matches.length) return ok(state, R.thanks());
@@ -142,7 +145,7 @@ function pickOption(t, options, ctx) {
     if (!best || s > best.s) best = { s, ref: o.ref };
   }
   if (best && best.s >= 0.7) return best.ref;
-  const hit = findPlaces(t, ctx.index).matches.flatMap(m => m.refs).find(r => options.some(o => o.ref === r.ref));
+  const hit = findPlaces(t, ctx.index, { tamil: true }).matches.flatMap(m => m.refs).find(r => options.some(o => o.ref === r.ref));
   return hit?.ref ?? null;
 }
 
