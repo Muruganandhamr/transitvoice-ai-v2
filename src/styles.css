@@ -37,17 +37,17 @@ h1, h2, h3, p { margin: 0; }
 
 /* State layers (M3): hover 8%, pressed 12% of the content colour */
 .state { position: relative; overflow: hidden; }
-.chip, .example, .recent, .choice, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard {
+.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard {
   position: relative; overflow: hidden; transition: background-color .15s ease;
 }
-:is(.chip, .example, .recent, .choice, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .mic)::after {
+:is(.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .mic)::after {
   content: ''; position: absolute; inset: 0; background: currentColor; opacity: 0; transition: opacity .15s ease; pointer-events: none; border-radius: inherit;
 }
 /* Hover only on devices that really hover: on phones a tapped button would otherwise stay shaded. */
 @media (hover: hover) {
-  :is(.chip, .example, .recent, .choice, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .mic):hover::after { opacity: .08; }
+  :is(.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .mic):hover::after { opacity: .08; }
 }
-:is(.chip, .example, .recent, .choice, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .mic):active::after { opacity: .12; }
+:is(.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .mic):active::after { opacity: .12; }
 
 /* Layout */
 .shell { min-height: 100vh; display: flex; justify-content: center; }
@@ -385,3 +385,50 @@ html:lang(ta) .board-min small { font-size: .32em; }
 .board-metro .line-yellow { color: var(--md-custom-metro-yellow); }
 .board-metro .line-green-blue { background: linear-gradient(90deg, var(--md-custom-metro-green), var(--md-custom-metro)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .seg-row button.on::before { margin-right: 4px; }
+
+/* Guided trip: one instruction, one number, one button */
+.start-trip { margin: 0; }
+.nav { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
+.nav-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; }
+.nav-head h1 { font-size: var(--title-l); font-weight: 700; }
+.nav-head span { font-size: var(--body-m); color: var(--c2); }
+.nav-marks { display: flex; align-items: center; gap: 6px; }
+.nav-marks span { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--shape-full); background: var(--md-sys-color-surface-container); }
+.nav-marks span.on { background: var(--md-sys-color-primary-container); outline: 2px solid var(--md-sys-color-primary); }
+.nav-marks span.past { opacity: .5; }
+.nav-marks .mode-3d { width: 26px; height: 26px; }
+.nav-marks .icon { width: 22px; height: 22px; }
+.nav-marks i { flex: 1; min-width: 4px; height: 3px; border-radius: 2px; background: var(--line); }
+.nav-marks i.past { background: var(--md-sys-color-primary); }
+.nav-kicker { display: flex; align-items: center; gap: 8px; padding-right: 40px; font-size: var(--label-l); font-weight: 700; color: var(--c2); }
+.nav-title { margin-top: 10px; font-size: var(--headline-s); line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
+.nav-number { margin: 10px 0 4px; font-size: var(--display-l); line-height: 1; font-weight: 700; letter-spacing: -.02em; color: var(--md-sys-color-primary); }
+.nav-number small { font-size: .34em; font-weight: 400; letter-spacing: 0; color: var(--c2); }
+.nav-number.long { font-size: var(--display-m); }
+/* Get down now / wrong way: the whole card changes, not only the words */
+.nav-alarm { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
+.nav-alarm :is(.nav-kicker, .board-sub, .board-replay) { color: inherit; }
+.nav-main { min-height: 64px; margin: 0; font-size: var(--title-m); }
+.nav > .btn, .nav-more .btn { width: 100%; }
+.nav-more { display: grid; gap: 8px; }
+.nav-also p { font-size: var(--body-m); color: var(--c2); margin-bottom: 8px; }
+.nav-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nav-chips .chip { font-weight: 400; }
+.nav-chips b { font-size: var(--title-m); }
+.nav-stops ol { list-style: none; margin: 0; padding: 0 0 0 8px; }
+.nav-stops li { border-left: 3px solid var(--line); }
+.nav-stops li.past { border-color: var(--md-sys-color-primary); }
+.nav-stops li.past button { color: var(--c2); }
+.nav-stops li button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 12px; border: 0; background: transparent; text-align: left; font-size: var(--body-m); }
+.nav-stops li.at button { font-weight: 700; background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); border-radius: 0 var(--shape-m) var(--shape-m) 0; }
+.nav-stops small { flex: none; font-weight: 700; }
+.nav-gps { display: flex; gap: 8px; align-items: baseline; font-size: var(--body-m); }
+.nav-gps::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--md-sys-color-outline); }
+.nav-gps.on::before { background: var(--md-sys-color-primary); border-color: var(--md-sys-color-primary); }
+.nav-keep { font-size: var(--label-m); color: var(--c2); line-height: 1.45; }
+.resume { margin-top: 12px; padding: 16px; border-radius: var(--shape-l); background: var(--md-sys-color-surface-container-high); }
+.resume p { font-weight: 700; margin-bottom: 12px; }
+/* The banner's button drops under the text when both don't fit (long Tamil words, extra large text) */
+.banner { flex-wrap: wrap; gap: 0 12px; }
+.banner p { flex: 1 1 9em; min-width: 0; padding: 6px 0; }
+.banner button { max-width: 100%; margin-left: auto; }

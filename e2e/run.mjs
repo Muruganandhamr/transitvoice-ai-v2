@@ -29,7 +29,7 @@ let failed = 0;
 async function test(name, fn, { query = FIXED, width = 390, height = 844, init = FAKE_MIC, prefs, clock } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height } });
   const page = await ctx.newPage();
-  if (clock) await page.clock.install({ time: new Date('2026-12-23T03:00:00Z') });
+  if (clock) await page.clock.install({ time: new Date(clock === true ? '2026-12-23T03:00:00Z' : clock) });
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   if (init) await page.addInitScript(init);
@@ -112,6 +112,62 @@ await test('keyboard: sheet traps Tab, Escape closes and returns focus', async a
   await a.page.keyboard.press('Escape'); assert.ok(await a.page.evaluate(() => document.activeElement.classList.contains('origin-pill')));
 });
 
+// ---------- the guided trip ----------
+const kicker = a => a.page.innerText('.nav-kicker');
+const main = a => a.page.click('.nav-main').then(() => a.page.waitForTimeout(150));
+await test('guide: location refused, the whole trip works by tapping, and Back undoes a wrong tap', async a => {
+  await a.type('how do I go to T Nagar'); await a.page.click('.start-trip'); await a.page.waitForSelector('.nav');
+  assert.match(await kicker(a), /Walk/); assert.match(await a.said(), /let's go\. Walk to/i);
+  await main(a); assert.match(await kicker(a), /Wait/);
+  await main(a); assert.match(await kicker(a), /On the way/); assert.match(await a.page.innerText('.nav-gps'), /Location is off/);
+  await a.page.click('text=Back one step'); assert.match(await kicker(a), /Wait/);
+  for (let i = 0; i < 8 && await a.page.locator('.nav-gps').count(); i++) await main(a);
+  assert.match(await a.page.innerText('.nav-title'), /arrived/); await main(a);
+  assert.equal(await a.page.locator('.nav').count(), 0);
+  // Done goes to the first screen, starting from the place just reached.
+  assert.equal(await a.page.locator('.home h1').count(), 1); assert.equal(await a.page.locator('.board').count(), 0);
+  assert.match(await a.page.innerText('.origin-pill'), /T\. Nagar/);
+});
+await test('guide: GPS alone takes a pretend rider from door to stop, and says when to get down', async a => {
+  await a.type('next bus to T Nagar'); await a.page.click('.start-trip');
+  await a.page.waitForFunction(() => /arrived/.test(document.querySelector('.nav-title')?.innerText || ''), null, { timeout: 120000 });
+  const said = await a.page.evaluate(() => window.__said.join('\n'));
+  for (const x of [/Wait at/, /It looks like you're on/, /Your stop is here: .* Get down when it stops/, /You have reached/]) assert.match(said, x);
+}, { query: `${FIXED}&sim=60` });
+await test('guide: questions during the trip are answered; a new place asks before ending it', async a => {
+  await a.say('next bus to T Nagar', 'start'); await a.page.click('.mic'); await a.page.waitForSelector('.nav');
+  await a.page.waitForTimeout(500);
+  await a.say('where do I get down'); assert.match(await a.said(), /Get down at/);
+  await a.say("I'm on the bus"); assert.match(await kicker(a), /On the way/);
+  await a.say('how many stops'); assert.match(await a.said(), /stops? to go/);
+  await a.say('next bus to Guindy'); await a.page.waitForSelector('.sheet'); await a.page.click('.sheet >> text=Keep going');
+  assert.equal(await a.page.locator('.nav').count(), 1);
+  await a.say('next bus to Guindy', 'yes'); assert.match(await a.trip(), /Guindy/);
+});
+await test('practice link says it is practice and uses the time now unless a time is set', async a => {
+  assert.match(await a.page.innerText('.banner'), /Practice trip\. It moves by itself, 20 times faster/);
+  assert.doesNotMatch(await a.page.innerText('.banner'), /not the time now/);
+  await a.type('next bus to T Nagar'); assert.match(await a.page.innerText('.board-when'), /Scheduled 2:\d\d/);
+  await a.page.click('.banner button'); await a.page.waitForSelector('.home'); assert.equal(await a.page.locator('.banner').count(), 0);
+}, { query: 'near=adyar&sim=20', clock: '2026-12-23T08:30:00Z' }); // 2 pm in Chennai
+await test('a fixed time is labelled, and "Use time now" goes back to the real clock', async a => {
+  assert.match(await a.page.innerText('.banner'), /Showing 8:30 am times, not the time now/);
+  await a.page.click('text=Use time now'); await a.type('next bus to T Nagar');
+  assert.match(await a.page.innerText('.board-when'), /Scheduled 2:\d\d/);
+}, { clock: '2026-12-23T08:30:00Z' });
+await test('guide: a reload in the middle offers to continue the trip', async a => {
+  await a.type('next bus to T Nagar'); await a.page.click('.start-trip'); await main(a); await main(a);
+  await a.page.reload(); await a.page.click('text=Continue >> nth=-1'); assert.match(await kicker(a), /On the way/);
+});
+await test('guide: real browser location moves the walk on to the wait', async a => {
+  await a.page.context().grantPermissions(['geolocation']);
+  await a.page.context().setGeolocation({ latitude: 13.02, longitude: 80.2565, accuracy: 20 });
+  await a.type('next bus to T Nagar'); await a.page.click('.start-trip'); await a.page.waitForSelector('text=Following you by GPS');
+  const to = await a.page.getAttribute('.nav a.btn', 'href'); const [lat, lng] = to.split('destination=')[1].split(',').map(Number);
+  await a.page.context().setGeolocation({ latitude: lat, longitude: lng, accuracy: 20 });
+  await a.page.waitForFunction(() => /Wait/.test(document.querySelector('.nav-kicker').innerText), null, { timeout: 8000 });
+});
+
 // Every main screen, in both languages and text sizes, on small phones to desktop.
 for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1280, 800]])
   for (const voice of ['en', 'ta']) for (const textSize of ['large', 'xl'])
@@ -127,6 +183,9 @@ for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1280, 800]]
       };
       await check('home'); await a.type('go to Koyambedu first then DLF'); await check('two stops');
       await a.type('how do I go to Avadi'); await check('trip with changes');
+      await a.page.click('.start-trip'); await check('guide: walk'); await main(a); await check('guide: wait'); await main(a);
+      await a.page.click('.nav-stops summary'); await check('guide: ride');
+      await a.page.click('.dock-side >> nth=1'); await a.page.waitForTimeout(400); await a.page.click('.sheet .wide-btn >> nth=1');
       await a.page.click('.icon-btn'); await a.page.waitForTimeout(600); await check('settings');
     }, { width, height, prefs: { voice, textSize } });
 

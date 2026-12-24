@@ -20,6 +20,9 @@ export const initialState = (origin = null) => ({
   failures: 0
 });
 
+// The trip on screen in the form the guide (journey.js) needs, or null when it can't start now.
+const tripOf = (o, when, now) => (!o || when?.tomorrow || o.dep - now > 90 ? null
+  : o.legs ? { legs: o.legs } : { legs: [{ ...o, mode: o.p.mode, label: o.p.label }] });
 const withChips = (s, reply) => (s.failures >= 2 && !reply.chips ? { ...reply, chips: POPULAR } : reply);
 // While a question is still open ("Where are you now?"), every follow-up reply keeps saying which
 // question it is, so tap-to-answer chips fill the right slot and carry the right heading.
@@ -42,6 +45,8 @@ export function respond(state, { text, confidence = 1 }, ctx) {
   if (p.intent === 'reset') return ok(initialState(state.slots.origin), R.welcome());
   if (p.intent === 'thanks' && !p.matches.length) return ok(state, R.thanks());
   if (p.intent === 'help' && !p.matches.length) return ok({ ...state, pending: null }, R.help());
+  // "Start" / "guide me" / "polaam": hand the trip on screen to the guide. With a place in it, it is a new question.
+  if (START.test(t) && !p.matches.some(m => m.score >= MATCH_SURE) && !state.pending) return state.trip ? ok(state, { start: true }) : ask(state, 'destination', R.askDestination());
   // "I missed it", "any other way?", "what about the metro?", "from Tambaram": about the trip on screen.
   const more = state.pending ? null : followUp(t, p, state, ctx);
   if (more) return more;
@@ -113,6 +118,8 @@ export function respond(state, { text, confidence = 1 }, ctx) {
   if (unsure) return ok({ ...state, pending: { type: 'confirm', slots } }, R.confirm(unsure.refs[0].name));
   return run({ ...state, slots }, ctx);
 }
+
+const START = /^(ok |okay )?(start|begin|go|let s go|start now|polaa?m|pokalaam|pogalaam)$|\b(guide me|navigate|start (the |my )?(trip|journey|navigation))\b|\b(way|vazhi) (kaaddu|kaattu|kattu)\b/;
 
 // ---------- follow-up questions ----------
 // These carry no destination of their own, so they are read against the trip already on screen.
@@ -267,7 +274,7 @@ function run(state, ctx) {
     skipped = B;
     state = advance(state, ctx);
   }
-  let out = runQuery(state, ctx);
+  let out = runQuery(state.slots.intent === 'remind' ? state : { ...state, trip: null }, ctx);
   const { slots } = out.state;
   if (out.reply.card && slots.intent !== 'remind') {
     const here = resolve(net, slots.destination);
@@ -327,7 +334,7 @@ function runQuery(state, ctx) {
   // "I'm in Adyar" is an area, not a stop: a bus leaving within 3 minutes can't be caught from there.
   const T = Math.max(now + (when || A.kind === 'stop' ? 0 : CATCHABLE), after ?? 0);
 
-  const remember = (o, reply) => ok({ ...state, last: o ? { pi: o.pi, i: o.i, dep: o.dep } : state.last }, reply);
+  const remember = (o, reply, trip = o) => ok({ ...state, last: o ? { pi: o.pi, i: o.i, dep: o.dep } : state.last, trip: tripOf(trip, when, ctx.nowMin) }, reply);
   const night = () => {
     const last = lastDeparture(net, A, B, weekday, { mode });
     const first = directOptions(net, A, B, T, weekday, { avoid, mode, horizon: 1440 }).sort((a, b) => a.dep - b.dep)[0];
@@ -346,7 +353,7 @@ function runQuery(state, ctx) {
     const hit = lastDeparture(net, A, B, weekday, { mode }) || lastDeparture(net, A, B, weekday);
     if (!hit) {
       const trip = planTrip(net, A, B, T, weekday, { avoid });
-      return trip ? remember(trip.legs.find(l => l.mode !== 'walk'), R.plan(net, trip, B, now, mode)) : ok(state, R.notFound(B, mode));
+      return trip ? remember(trip.legs.find(l => l.mode !== 'walk'), R.plan(net, trip, B, now, mode), trip) : ok(state, R.notFound(B, mode));
     }
     return remember(hit.dep >= now ? hit : null, R.last(net, hit, A, B, now));
   }
@@ -358,7 +365,7 @@ function runQuery(state, ctx) {
     const slow = own && any && any.dep - now <= 120 ? slowerBy(own, any, now) : 0;
     const trip = own && own.dep - now <= 120 && !slow ? own : any || planTrip(net, A, B, T, weekday, { avoid });
     if (!trip || trip.dep - now > 120) return night();
-    return remember(trip.legs.find(l => l.mode !== 'walk'), R.plan(net, trip, B, now, mode, { ...opt, slowerBy: slow }));
+    return remember(trip.legs.find(l => l.mode !== 'walk'), R.plan(net, trip, B, now, mode, { ...opt, slowerBy: slow }), trip);
   };
   if (intent === 'plan' && pref !== 'cheapest') return viaPlan();
 
@@ -404,9 +411,9 @@ function runQuery(state, ctx) {
       if (!opts.length) {
         const any = planTrip(net, A, B, T, weekday, { avoid });
         const slow2 = any && any.dep - now <= 120 ? slowerBy(own, any, now) : 0;
-        if (slow2) return remember(any.legs.find(l => l.mode !== 'walk'), R.plan(net, any, B, now, mode, { ...opt, slowerBy: slow2 }));
+        if (slow2) return remember(any.legs.find(l => l.mode !== 'walk'), R.plan(net, any, B, now, mode, { ...opt, slowerBy: slow2 }), any);
       }
-      return remember(own.legs.find(l => l.mode !== 'walk'), R.plan(net, own, B, now, mode, opt));
+      return remember(own.legs.find(l => l.mode !== 'walk'), R.plan(net, own, B, now, mode, opt), own);
     }
   }
   if (!opts.length) return viaPlan();

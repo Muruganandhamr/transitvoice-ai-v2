@@ -124,6 +124,8 @@ function stem(s) {
 export function fromTamil(text = '') {
   if (!hasTamil(text)) return text;
   let s = text.replace(/[?!.,“”"'।]/g, ' ');
+  // "மீண்டும் சொல்லு" is "say it again"; "மீண்டும்" alone means start over.
+  s = s.replace(/(மீண்டும்|மறுபடியும்|மறுபடி|திரும்ப)\s*சொல்\S*/g, ' say again ');
   // "21 ஜி" / "21ஜி" -> "21g"
   s = s.replace(/(\d{1,3})\s*([஀-௿]+)(?=\s|$)/g, (m, n, l) => (LETTER[l] ? `${n}${LETTER[l]}` : m));
   s = s.replace(/(^|\s)([஀-௿]+)\s*(\d{1,3})(?=\s|$)/g, (m, sp, l, n) => (LETTER[l] ? `${sp}${LETTER[l]}${n}` : m));

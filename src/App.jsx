@@ -2,7 +2,7 @@ import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react'
 import { respond, onSilence, changeOrigin, initialState, CONFIDENCE_MIN } from './lib/dialog.js';
 import { loadNetwork, minutesOf, weekdayOf, nearestStop, refName, clock } from './lib/network.js';
 import { POPULAR, R } from './lib/reply.js';
-import { TAMIL_LEXICON, norm, buildPlaceIndex } from './lib/parser.js';
+import { TAMIL_LEXICON, norm, buildPlaceIndex, parseUtterance, isYes, isNo } from './lib/parser.js';
 import { hasTamil, fromTamil } from './lib/tamil.js';
 import { strings, placeNamer } from './lib/i18n.jsx';
 import {
@@ -15,13 +15,21 @@ import RouteBoard, { ModeTag, GONE } from './components/RouteBoard.jsx';
 import { SettingsSheet, StopSheet, TypeSheet } from './components/Sheets.jsx';
 import Presenter from './components/Presenter.jsx';
 import Icon from './components/Icon.jsx';
+import JourneyView from './components/JourneyView.jsx';
+import { useJourney } from './lib/useJourney.js';
+import { command, step, progress, tripClock } from './lib/journey.js';
+import { navStrings, navSpeech } from './lib/navtext.js';
+import { Sheet } from './components/Sheets.jsx';
 
 // Demo helpers: ?time=08:30 pretends it is 8:30 am, ?near=adyar sets where you are (an area or
 // stop id), ?demo=1 makes reminders fire fast, ?present=1 opens the "How it understood you" panel.
 const params = new URLSearchParams(window.location.search);
 const parseTime = t => (t && /^\d{1,2}:\d{2}$/.test(t) ? t.split(':').map(Number) : null);
 let demoTime = parseTime(params.get('time')); // [h, m] or null; the off-hours banner can set it too
-const nowMinutes = () => (demoTime ? demoTime[0] * 60 + demoTime[1] + new Date().getSeconds() / 60 : minutesOf(new Date()));
+// ?sim=20: test a guided trip at a desk. A pretend rider follows the plan, 20 times faster than life.
+const SIM = Math.min(60, Math.max(0, Number(params.get('sim')) || 0));
+let simFrom = null; // { base, t }: set when a pretend trip starts
+const nowMinutes = () => (simFrom ? simFrom.base + (Date.now() - simFrom.t) / 60000 * SIM : demoTime ? demoTime[0] * 60 + demoTime[1] + new Date().getSeconds() / 60 : minutesOf(new Date()));
 // ?day=wed uses that day's timetable, so a rehearsed demo gives the same answers on any day.
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const demoDay = DAYS.indexOf((params.get('day') || '').slice(0, 3).toLowerCase());
@@ -139,6 +147,13 @@ function Main({ net }) {
   const [locating, setLocating] = useState(false);
   const [tamilVoice, setTamilVoice] = useState(hasVoice('ta-IN'));
   const reminderTimer = useRef(null);
+  // Guided trip: the hook is set up lower down, so callbacks above it reach it through these.
+  const tripRef = useRef(null), startRef = useRef(null), tripTalkRef = useRef(null), spoken = useRef('');
+  const prefsRef = useRef(prefs), phaseRef = useRef(phase);
+  prefsRef.current = prefs; phaseRef.current = phase;
+  const [ending, setEnding] = useState(null); // asking "End this trip?"; { next } is the question waiting
+  const [notice, setNotice] = useState('');
+  const [lastSaid, setLastSaid] = useState('');
   // One language for everything: the screen, the spoken reply and what the mic listens for.
   const lang = prefs.voice === 'ta' ? 'ta' : 'en';
   const ta = lang === 'ta';
@@ -167,7 +182,7 @@ function Main({ net }) {
     const el = view.card ? answerRef.current : questionRef.current;
     el?.focus({ preventScroll: false });
   }, [view.seq]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const t = setInterval(() => setNow(nowMinutes()), 5000); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => setNow(nowMinutes()), SIM ? 1000 : 5000); return () => clearInterval(t); }, []);
   useEffect(() => () => { stopListening(); stopSpeaking(); clearTimeout(reminderTimer.current); }, []);
   // Leaving the page or switching apps: stop talking and stop listening.
   useEffect(() => {
@@ -247,11 +262,14 @@ function Main({ net }) {
   }, [say, scheduleReminder, prefs.origin, prefs.muted]);
 
   const handle = useCallback((text, confidence = 1, source = 'voice') => {
+    phaseRef.current = 'idle'; // the talking is over, so the trip guide may answer out loud
+    if (tripRef.current?.ref.current) { setPartial(''); setPhase('idle'); return tripTalkRef.current(text); }
     const t0 = performance.now();
     if (source !== 'action') setHeard({ text, source });
     setPartial('');
     const out = respond(dialog.current, { text, confidence }, ctx());
     dialog.current = out.state;
+    if (out.reply.start) { setPhase('idle'); return startRef.current(); }
     const ms = Math.max(1, Math.round(performance.now() - t0));
     show(out.reply, { text, confidence, source, ms });
   }, [show]);
@@ -266,11 +284,12 @@ function Main({ net }) {
       lang: prefs.voice === 'ta' ? 'ta-IN' : 'en-IN',
       onPartial: setPartial,
       onResult: (text, conf) => { tone('end'); handle(text, conf, 'voice'); },
-      onSilence: () => { setPartial(''); setPhase('idle'); const out = onSilence(dialog.current); dialog.current = out.state; show(out.reply); },
+      onSilence: () => { setPartial(''); setPhase('idle'); if (tripRef.current?.ref.current) return; const out = onSilence(dialog.current); dialog.current = out.state; show(out.reply); },
       onError: err => {
         logError('microphone', { name: err, message: err });
         setPhase('idle'); setPartial('');
         if (err === 'not-allowed' || err === 'service-not-allowed') setMicBlocked(true);
+        if (tripRef.current?.ref.current) setNotice(err === 'network' ? t.errNetwork : err === 'not-allowed' || err === 'service-not-allowed' ? t.errBlocked : t.errMic);
         setView(v => ({
           ...v, chips: POPULAR,
           error: err === 'not-allowed' || err === 'service-not-allowed' ? t.errBlocked : err === 'network' ? t.errNetwork : t.errMic
@@ -321,6 +340,77 @@ function Main({ net }) {
     );
   };
 
+  // ---------- the guided trip ----------
+  const nav = navStrings(lang);
+  const tellTrip = useCallback((ev, j) => {
+    const urgent = ['getOff', 'next', 'due', 'ready', 'passed', 'offRoute'].includes(ev.type);
+    if (['getOff', 'next', 'passed'].includes(ev.type)) { tone('alert'); buzz([400, 150, 400, 150, 400]); }
+    else if (urgent || (!ev.tapped && ['atStop', 'boarded', 'late', 'arrived'].includes(ev.type))) { tone('alert'); buzz(200); }
+    setNow(nowMinutes());
+    setNotice(ev.type === 'noWay' ? nav.noWay : '');
+    const text = navSpeech(net, j, ev, { lang, now: nowMinutes(), pn });
+    spoken.current = text; setLastSaid(text);
+    if (prefsRef.current.muted) return;
+    // While the rider is talking only the get-down alerts may cut in; the rest is on screen.
+    if (phaseRef.current === 'listening') { if (!urgent) return; stopListening(); setPartial(''); }
+    if (lang === 'ta' && !tamilVoice) return setPhase('idle');
+    setPhase('speaking');
+    // "End this trip?" covers the mic, so a question asked by voice opens it for the answer.
+    speak(text, { lang: lang === 'ta' ? 'ta-IN' : 'en-IN', rate, onEnd: () => (ev.type === 'confirmEnd' && recognitionSupported() && !micBlocked ? startListening() : setPhase('idle')) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [net, lang, pn, rate, tamilVoice, nav, micBlocked]);
+  const trip = useJourney({ net, nowMinutes, today, onEvent: tellTrip, sim: SIM });
+  tripRef.current = trip;
+  const canStart = Boolean(dialog.current.trip) && typeof dialog.current.slots.origin === 'string' && typeof dialog.current.slots.destination === 'string';
+  // "Try 8:30 am" is only for looking around at night: guiding a real rider by those times would be wrong.
+  const startTrip = () => {
+    const d = dialog.current;
+    if (!d.trip) return;
+    if (demoTime && !params.has('time')) return setView(v => ({ ...v, error: nav.notNowStart }));
+    if (SIM) simFrom = { base: nowMinutes(), t: Date.now() };
+    stopListening(); cancelReminder(); setNotice('');
+    trip.begin(d.trip, d.slots.origin, d.slots.destination);
+    window.scrollTo(0, 0);
+  };
+  startRef.current = startTrip;
+  const keepGoing = useCallback(() => { stopListening(); stopSpeaking(); setPhase('idle'); setEnding(null); }, []);
+  const endTrip = () => { stopListening(); stopSpeaking(); setPhase('idle'); trip.end(); simFrom = null; setEnding(null); setNotice(''); setNow(nowMinutes()); };
+  // Back to the time now: from "Try 8:30 am", or from a link with a fixed time.
+  const useRealTime = () => { demoTime = null; setDemo(null); setNow(nowMinutes()); startOver(); };
+  // "Done" after arriving: back to the first screen, ready for a new question. The rider is now at the
+  // place they went to, so that is the new "From" (for this visit only), not where the trip began.
+  const finishTrip = () => {
+    const place = trip.ref.current?.to.ref ?? null;
+    endTrip(); startOver();
+    dialog.current = initialState(place);
+    setPrefs(p => ({ ...p, origin: place, originFromTalk: true }));
+    window.scrollTo(0, 0);
+  };
+  // What the rider says during a trip. Anything about a new place asks before ending this one.
+  function tripTalk(text) {
+    const j = trip.ref.current, words = norm(hasTamil(text) ? fromTamil(text) : text), kind = step(j).type;
+    const reply = type => tellTrip({ type, tapped: true }, j);
+    if (ending) {
+      if (isYes(words) || command(words, text) === 'end') { const next = ending.next; endTrip(); if (next) handle(next, 1, 'action'); return; }
+      if (isNo(words)) { setEnding(null); return reply('status'); }
+    }
+    const cmd = command(words, text);
+    if (cmd === 'end') { setEnding({}); return reply('confirmEnd'); }
+    if (cmd === 'again') { if (!spoken.current) return reply('status'); setPhase('speaking'); return say({ speech: spoken.current, ta: spoken.current }, () => setPhase('idle')); }
+    if (cmd === 'onNow') return kind === 'walk' ? (trip.act('next'), step(trip.ref.current).type === 'wait' && trip.act('board')) : kind === 'wait' ? trip.act('board') : reply('status');
+    if (cmd === 'atStop') return kind === 'walk' ? trip.act('next') : reply('status');
+    if (cmd === 'offNow') {
+      if (kind !== 'ride') return reply('status');
+      const g = progress(net, j, tripClock(j, nowMinutes()));
+      return g.left <= 1 || !g.live ? trip.act('next') : reply('notYet');
+    }
+    if (cmd === 'missed') return kind === 'done' ? reply('status') : trip.findWay({ skip: kind === 'wait' });
+    if (cmd) return reply(cmd);
+    if (parseUtterance(words, net.index, nowMinutes(), { tamil: hasTamil(text) }).matches.length) { setEnding({ next: text }); return reply('confirmEnd'); }
+    return reply('help');
+  }
+  tripTalkRef.current = tripTalk;
+
   const cancelReminder = () => { clearTimeout(reminderTimer.current); setReminder(null); };
   const remindLeft = reminder && !reminder.fired ? Math.max(0, Math.ceil((reminder.at - Date.now()) / 1000 / SECONDS_PER_MIN)) : 0;
 
@@ -346,11 +436,11 @@ function Main({ net }) {
     <div className={`shell text-${prefs.textSize} ${presenter ? 'with-presenter' : ''}`}>
       <main className="app">
         <header className="top">
-          <button className="origin-pill" onClick={() => setSheet('stop')} aria-label={t.fromLabel(prefs.origin && pn(refName(net, prefs.origin)))}>
+          {!trip.j && <button className="origin-pill" onClick={() => setSheet('stop')} aria-label={t.fromLabel(prefs.origin && pn(refName(net, prefs.origin)))}>
             <Icon name="place" />
             <span className="clip">{prefs.origin ? t.from(pn(refName(net, prefs.origin))) : t.setWhere}</span>
             <Icon name="drop" className="chev" />
-          </button>
+          </button>}
           <button className="lang-toggle" aria-pressed={ta} onClick={() => setVoice(ta ? 'en' : 'ta')}
             aria-label={`தமிழ். ${t.langToggle(ta)}`}><span lang="ta">தமிழ்</span></button>
           <button className="icon-btn" onClick={() => setSheet('settings')} aria-label={t.settings}>
@@ -358,7 +448,18 @@ function Main({ net }) {
           </button>
         </header>
 
-        {!demo && offHours() && (
+        {SIM > 0 ? (
+          <div className="banner" role="status">
+            <p>{nav.practice(SIM)}{demo ? ` ${nav.notNow(demo)}` : ''}</p>
+            <button className="link" onClick={() => { trip.end(); window.location.assign(window.location.pathname); }}>{nav.practiceEnd}</button>
+          </div>
+        ) : demo && (
+          <div className="banner" role="status">
+            <p>{nav.notNow(demo)}</p>
+            {!trip.j && <button className="link" onClick={useRealTime}>{nav.useNow}</button>}
+          </div>
+        )}
+        {!trip.j && !demo && offHours() && (
           <div className="banner" role="status">
             <p>{t.fewBuses}</p>
             <button className="link" onClick={useDemoTime}>{t.try830}</button>
@@ -374,7 +475,23 @@ function Main({ net }) {
         )}
 
         <div className="stage">
-          {!hasAnswer && (
+          {trip.j && (
+            <JourneyView net={net} j={trip.j} now={now} gps={trip.gps} lang={lang} pn={pn} notice={notice}
+              onAct={trip.act} onReplan={trip.findWay} onEnd={finishTrip} onReplay={() => tellTrip({ type: 'status', tapped: true }, trip.j)}
+              nextTrip={view.understood?.then?.length > 0 && { text: t.nextStop(pn(view.understood.to), pn(view.understood.then[0])), on: () => { endTrip(); handle('next stop', 1, 'action'); } }} />
+          )}
+          {/* With no voice to hear, a screen reader still gets each alert once. */}
+          {trip.j && <p className="sr-only" aria-live="assertive">{prefs.muted || (ta && !tamilVoice) ? lastSaid : ''}</p>}
+          {!trip.j && trip.saved && (
+            <div className="resume">
+              <p>{nav.resume(pn(trip.saved.to.name))}</p>
+              <div className="actions">
+                <button className="btn" onClick={trip.resume}><Icon name="navigation" />{nav.resumeYes}</button>
+                <button className="btn ghost" onClick={trip.end}>{nav.end}</button>
+              </div>
+            </div>
+          )}
+          {!trip.j && !hasAnswer && (
             <section className="home">
               <h1>{t.homeTitle}</h1>
               <p className="lede">{t.homeLede}</p>
@@ -405,7 +522,7 @@ function Main({ net }) {
             </section>
           )}
 
-          {hasAnswer && (
+          {!trip.j && hasAnswer && (
             <section className="convo">
               {/* One line, not two: once the question is understood, the readback replaces "You said". */}
               {heard && phase !== 'listening' && !view.understood && (
@@ -439,6 +556,9 @@ function Main({ net }) {
 
               {rideCard && (
                 <>
+                  {canStart && !rideGone && (
+                    <button className="wide-btn primary start-trip" onClick={startTrip}><Icon name="navigation" />{nav.start}</button>
+                  )}
                   <div className="actions">
                     {(card.kind === 'next' || card.kind === 'platform') && !reminder && (
                       <button className="btn" onClick={() => {
@@ -486,7 +606,7 @@ function Main({ net }) {
             </section>
           )}
 
-          {!hasAnswer && view.error && <><p className="error" role="alert">{view.error}</p>{retry}</>}
+          {!trip.j && !hasAnswer && view.error && <><p className="error" role="alert">{view.error}</p>{retry}</>}
         </div>
 
         <footer className="dock">
@@ -505,10 +625,14 @@ function Main({ net }) {
                 ? <span className="bars" aria-hidden="true"><i /><i /><i /><i /></span>
                 : <Icon name="mic" />}
             </button>
-            <button className="dock-side" onClick={startOver} disabled={!hasAnswer}>
-              <Icon name="restart" />
-              {t.startOver}
-            </button>
+            {trip.j ? (
+              <button className="dock-side" onClick={() => (step(trip.j).type === 'done' ? finishTrip() : setEnding({}))}><Icon name="close" />{nav.end}</button>
+            ) : (
+              <button className="dock-side" onClick={startOver} disabled={!hasAnswer}>
+                <Icon name="restart" />
+                {t.startOver}
+              </button>
+            )}
           </div>
           <p className="mic-hint" aria-hidden="true">{micHint}</p>
         </footer>
@@ -516,6 +640,13 @@ function Main({ net }) {
 
       {presenter && <Presenter trace={trace} onClose={() => setPresenter(false)} />}
 
+      {ending && trip.j && (
+        <Sheet title={nav.endAsk} onClose={keepGoing} t={t}>
+          {ending.next && <p className="hint">“{ending.next}”</p>}
+          <button className="wide-btn primary" onClick={keepGoing}>{nav.endNo}</button>
+          <button className="wide-btn" onClick={() => { const next = ending.next; endTrip(); if (next) handle(next, 1, 'action'); }}>{nav.endYes}</button>
+        </Sheet>
+      )}
       {sheet === 'settings' && (
         <SettingsSheet t={t} prefs={prefs} setPrefs={setPrefs} setVoice={setVoice} tamilVoice={tamilVoice} presenter={presenter}
           setPresenter={setPresenter} meta={net.meta} onClose={() => setSheet(null)} />

@@ -191,3 +191,31 @@ Result: 40/40 on the original set, and 24/25 on 25 new questions written afterwa
 - **Not built, on purpose:** a separate "simple mode" (the main screen should be the simple one), a language model (rules can be checked and can't invent a bus), and asking "scheduled or live?" (every answer already says it is the timetable, so the question would only add a step).
 
 The first decision in this file (a layer on Chennai One) was replaced in Dec 2026: TransitVoice is a standalone app.
+
+## v3.0: guided trips (Dec 2026)
+
+**Job (an assumption, not yet a finding):** "When I'm on a bus I don't know, tell me where I am and when to get down, so I don't have to keep asking or watching the road."
+
+| Decision | Why | Tradeoff |
+|---|---|---|
+| Follow the rider's phone, not the bus | No published live bus feed was found. The phone's own GPS answers "when do I get down?" today, with no key or server | "When does it come?" is still the timetable |
+| No map. One instruction, one number, one button | Assumes the riders this is for struggle with maps. Street-by-street walking opens Google Maps | Leaves the app for that part; the trip is saved in case the phone drops the tab |
+| Every automatic step has a button, and "Back one step" | GPS fails underground, indoors and when refused, and taps go wrong on a moving bus | One more button on screen |
+| An estimate never says "your stop is here" | A wrong "get down" can leave someone in an unfamiliar place at night | Without GPS the rider must check the stop name |
+| "Get down when it stops", never "get down now" | People may act on the words while the bus is moving | Slightly longer line |
+| List the other buses that go there | At a real stop, people take whichever comes | More to read while waiting |
+| New routes are offered, not applied by themselves | A plan that changes by itself is confusing | One extra tap |
+| Off-route needs 90 seconds, not one bad fix | A false "wrong bus" alarm costs trust | A truly wrong bus is noticed about 90 seconds later |
+
+**How it was checked:** 1,482 simulated trips with noisy GPS, signal dropouts and bent roads. All reached the end. In 6 of them it first
+gave a false "passed your stop", then corrected itself. Simulation is not evidence from riders.
+
+**Still to do with people:** ride real routes with it, check the Tamil lines with native speakers, measure battery use on a low-end phone.
+
+### After the first try on a phone (Murugan, 24 Dec 2026)
+
+| What happened | Change |
+|---|---|
+| The practice link fixed the clock at 8:30 am and moved by itself, and nothing on screen said so | A banner says it is practice, or not the time now, with a way back. Practice uses the time now unless the link sets one |
+| "Done" after arriving went back to the old answer | It goes to the first screen, with "From" set to the place just reached, for that visit only |
+| "Try 8:30 am" could start a real trip on the wrong clock | A trip can't start until the rider taps "Use time now" |
