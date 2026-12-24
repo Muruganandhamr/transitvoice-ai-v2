@@ -25,6 +25,7 @@ export const SKIP = new Set(['to', 'the', 'bus', 'next', 'when', 'from', 'for', 
   // time and preference words are read separately (detectWhen, detectPref); never part of a place name
   'morning', 'afternoon', 'evening', 'night', 'tomorrow', 'pm', 'o', 'clock', 'around', 'by', 'after', 'before', 'later',
   'cheapest', 'cheap', 'cheaper', 'low', 'lowest', 'budget', 'fastest', 'quickest', 'quick', 'fast', 'faster', 'shortest', 'best',
+  'then', 'than', 'have', 'via', 'another', 'other', 'different', 'missed', 'miss', 'vera', 'iruka', 'irukka', 'irukku', 'aayiduchu', 'ayiduchu', 'but', '1st', 'done', 'afterwards', 'appuram', 'apram', 'aprom', 'poitu', 'poyitu', // joining words in "X first, then Y"
   'kammi', 'kammiya', 'seekiram', 'kaalaila', 'saayangalam', 'naalaikku', 'metros', 'locals']);
 // Tamil particles that attach to a place ("Mylapore ku", "Adyar la irundhu"); never part of the name.
 const PARTICLES = new Set(['ku', 'kku', 'poga', 'pogum', 'poganum', 'irundhu', 'lerndhu', 'la', 'le', 'ki']);
@@ -290,6 +291,37 @@ export function findRoute(t, labels) {
   return null;
 }
 
+// "I want to go to Koyambedu first, then DLF": two trips, one after the other. Returns the stops in
+// the order they will be visited, or null for an ordinary one-destination question. `places` are
+// the matches that are not the starting point.
+// "than" is how phones often write a spoken "then".
+const THEN = /\b(then|than|after that|afterwards|appuram|apram|aprom|poitu|poyitu)\b/;
+function inOrder(places, tokens) {
+  if (places.length < 2) return null;
+  const between = places.slice(1).map((m, i) => tokens.slice(places[i].end, m.start).join(' '));
+  const [a, b] = places;
+  // Said in the other order: "DLF, but first Koyambedu", "DLF via Koyambedu".
+  if (places.length === 2 && /\b(but .*\b(first|1st)|before that|via)\b/.test(between[0])) return [b, a];
+  const joined = between.some(w => THEN.test(w) || /^(first|1st)\b/.test(w) || /\bbefore\b/.test(w))
+    || tokens[a.start - 1] === 'after'
+    // The "then" was lost: "bus to Guindy metro to Airport".
+    || (tokens[a.start - 1] === 'to' && between.every(w => /\b(bus|train|metro)\b.*\bto$/.test(w)))
+    || (between.every(w => /^(and|and to)$/.test(w)) && tokens.slice(0, a.start).some(w => DEST_BEFORE.has(w)));
+  return joined ? places : null;
+}
+
+// The words that belong to each stop, so "metro to Koyambedu, then bus to DLF at 6 pm" keeps the
+// metro with Koyambedu, and the bus and 6 pm with DLF. Cut at the joining word between two stops.
+const JOIN = /^(then|than|after|afterwards|appuram|apram|aprom|poitu|poyitu|and|but|via|before)$/;
+function partFor(m, places, tokens) {
+  const said = [...places].sort((a, b) => a.start - b.start);
+  const cut = (a, b) => { const gap = tokens.slice(a.end, b.start); let j = gap.findIndex(w => JOIN.test(w)); if (j < 0) j = gap.findIndex(w => /^(bus|train|metro)$/.test(w)); return a.end + Math.max(j, 0); };
+  const i = said.indexOf(m);
+  return tokens.slice(i ? cut(said[i - 1], m) : 0, i < said.length - 1 ? cut(m, said[i + 1]) : tokens.length).join(' ');
+}
+// Any word here that could be a place we failed to recognise?
+const hasUnknown = words => words.some(w => (w.length > 1 || /[b-hj-ln-rt-z]/.test(w)) && !SKIP.has(w) && !PARTICLES.has(w) && !DEST_AFTER.has(w));
+
 // Full parse: intent + which place is the origin / destination (if marked).
 export function parseUtterance(text, index, now = null, { tamil = false } = {}) {
   let t = norm(text);
@@ -302,7 +334,7 @@ export function parseUtterance(text, index, now = null, { tamil = false } = {}) 
   // "bus number 999X": clearly a bus number, just not one we know.
   const badRoute = !route && t.match(/\b(?:bus|route|number|no)\s+([a-z]{0,2}\d{1,3}[a-z]{0,3}\d{0,2})\b(?!\s*(stops?|minutes?|mins?))/);
   const out = { text: t, intent, route: route?.label ?? null, routeUnknown: badRoute ? badRoute[1].toUpperCase() : null, mode: route ? 'bus' : mode0, origin: null, destination: null, unmarked: [], matches, unknown: null,
-    pref: detectPref(t), when: now == null ? null : detectWhen(t, now), outside: null, offTopic: false };
+    stops: null, missed: false, missedFirst: false, pref: detectPref(t), when: now == null ? null : detectWhen(t, now), outside: null, offTopic: false };
   // Words that matched no Chennai place but name another city: "bus to Bangalore".
   const free = tokens.filter((_, i) => !matches.some(m => i >= m.start && i < m.end));
   const pairs = free.slice(1).map((w, i) => `${free[i]} ${w}`);
@@ -313,7 +345,54 @@ export function parseUtterance(text, index, now = null, { tamil = false } = {}) 
     const before = tokens[m.start - 1], before2 = tokens[m.start - 2], after = tokens[m.end];
     const slot = ORIGIN_BEFORE.has(before) || ORIGIN_BEFORE.has(before2) && !DEST_BEFORE.has(before) || ORIGIN_AFTER.has(after) ? 'origin'
       : DEST_BEFORE.has(before) || DEST_BEFORE.has(before2) || DEST_AFTER.has(after) ? 'destination' : null;
+    // "Koyambedu to DLF": the place before a lone "to" is where the trip starts.
+    if (slot === 'destination' && out.destination && tokens.slice(out.destination.end, m.start).join(' ') === 'to' && !out.origin) out.origin = out.destination;
     if (slot) out[slot] = m; else out.unmarked.push(m);
+  }
+  // Several stops in one sentence. "...then from Koyambedu to DLF" repeats the first stop as a
+  // starting point; that is the second trip's start, not where the person is now.
+  const same = (a, b) => a && b && slotValue(a) === slotValue(b);
+  let places = matches.filter(m => m !== out.origin);
+  if (places.length && out.origin && places[0].start < out.origin.start && same(places[0], out.origin)) out.origin = null;
+  places = places.filter((m, i) => !i || !same(m, places[i - 1]));
+  out.stops = inOrder(places, tokens);
+  if (out.stops) {
+    const all = out.stops;
+    const last = Math.max(...matches.map(m => m.end));
+    const gaps = places.slice(1).map((m, i) => tokens.slice(places[i].end, m.start).join(' ').split(THEN));
+    const after = tokens.slice(last).join(' ');
+    // A place it didn't recognise in the middle or at the end ("...then back home").
+    out.missed = (THEN.test(after) && hasUnknown(after.split(THEN).pop().split(' ')))
+      || (!out.origin && gaps.some(g => g.length > 3 && hasUnknown(g.slice(2, -2).join(' ').split(' '))));
+    out.stops = all.map(m => {
+      const part = partFor(m, all, tokens), mode = detectMode(part);
+      // "Metro to Koyambedu" means the metro station, but only for the stop the metro was said with.
+      const own = findPlaces(m.phrase, index, { mode, tamil }).matches[0];
+      return { ...m, refs: own?.refs ?? m.refs, part };
+    });
+    out.destination = out.stops[0]; out.unmarked = [];
+    out.mode = route ? 'bus' : detectMode(out.stops[0].part);
+    out.when = now == null ? null : detectWhen(out.stops[0].part, now);
+  }
+  // "Koyambedu first, then <something it didn't recognise>": never drop the second half silently.
+  else if (places.length === 1) {
+    const rest = tokens.slice(places[0].end).join(' ');
+    out.missed = THEN.test(rest) && !matches.some(m => m.start > places[0].start)
+      && hasUnknown(rest.split(THEN).pop().split(' '));
+    // People pause after "Koyambedu first", and the phone stops listening there.
+    if (/^(first|1st)$|^((first|1st) )?(and )?(then|than)( i)?( have to| want to| need to)?( go)?( to)?$/.test(rest)) out.missed = true;
+    // A mode or time said after "then" belongs to the place we missed, not to this one.
+    if (out.missed && THEN.test(rest)) {
+      const part = tokens.slice(0, places[0].end).join(' ') + ' ' + rest.split(THEN)[0];
+      out.mode = route ? 'bus' : detectMode(part);
+      out.when = now == null ? null : detectWhen(part, now);
+      const own = findPlaces(places[0].phrase, index, { mode: out.mode, tamil }).matches[0];
+      if (own && out.destination === places[0]) out.destination = { ...places[0], refs: own.refs };
+    }
+    // The first place was garbled: "bus to Indy then metro to Airport".
+    const start = tokens.slice(0, places[0].start);
+    const j = start.findIndex(w => /^(then|than|after|afterwards|appuram)$/.test(w));
+    out.missedFirst = j > 0 && !out.origin && Boolean(unknownAfter(start.slice(0, j), [], DEST_BEFORE));
   }
   for (const m of out.unmarked) {
     if (!out.destination) out.destination = m;

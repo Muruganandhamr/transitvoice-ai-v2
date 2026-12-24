@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
-import { respond, onSilence, initialState, CONFIDENCE_MIN } from './lib/dialog.js';
+import { respond, onSilence, changeOrigin, initialState, CONFIDENCE_MIN } from './lib/dialog.js';
 import { loadNetwork, minutesOf, weekdayOf, nearestStop, refName, clock } from './lib/network.js';
 import { POPULAR, R } from './lib/reply.js';
 import { TAMIL_LEXICON, norm, buildPlaceIndex } from './lib/parser.js';
@@ -10,7 +10,8 @@ import {
   hasVoice, warmVoices, tone, buzz
 } from './lib/speech.js';
 import { loadPrefs, savePrefs, loadRecents, addRecent } from './lib/store.js';
-import RouteBoard, { ModeTag } from './components/RouteBoard.jsx';
+import { logError } from './lib/log.js';
+import RouteBoard, { ModeTag, GONE } from './components/RouteBoard.jsx';
 import { SettingsSheet, StopSheet, TypeSheet } from './components/Sheets.jsx';
 import Presenter from './components/Presenter.jsx';
 import Icon from './components/Icon.jsx';
@@ -42,6 +43,8 @@ function decisionOf(reply) {
   if (reply.choices?.[0] === 'Yes') return 'Not sure of the place name, so it asked to confirm instead of guessing.';
   if (reply.choices) return 'Places in different parts of the city share this name, so it asked which one.';
   if (reply.unknown) return `"${reply.unknown}" isn't a place it knows, so it said so instead of guessing.`;
+  if (reply.understood?.then?.length && reply.card) return `Heard ${1 + reply.understood.then.length} stops in order, so it answered the first trip and kept the rest.`;
+  if (reply.missed) return 'Recognised the first place but not the second, so it said so instead of dropping it.';
   if (reply.ask === 'origin') return 'Starting point missing, so it asked one short question.';
   if (reply.ask === 'destination') return 'Destination missing, so it asked where to go.';
   if (reply.reminder) return `Set an alert for when ${reply.reminder.id} is about ${reply.reminder.stopsAway} stops away, from the scheduled stop times.`;
@@ -60,10 +63,11 @@ export default function App() {
   const [net, setNet] = useState(null);
   const [loadError, setLoadError] = useState(false);
   useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}data/network.json`)
-      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    const get = () => fetch(`${import.meta.env.BASE_URL}data/network.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    // One quiet retry: a weak signal often drops the first try.
+    get().catch(() => new Promise(r => setTimeout(r, 1500)).then(get))
       .then(json => { const n = loadNetwork(json); n.index = buildPlaceIndex(n); setNet(n); })
-      .catch(() => setLoadError(true));
+      .catch(err => { logError('load timetable', err); setLoadError(true); });
   }, []);
   if (!net) return <Loading failed={loadError} />;
   return <Main net={net} />;
@@ -76,16 +80,19 @@ function Understood({ u, heard, onEdit, t, pn, lang }) {
   const tag = x => (lang === 'ta' ? TAG_TA[String(x).toLowerCase()] || x : x);
   const parts = [u.mode, u.when, u.pref].filter(Boolean).map(tag);
   const from = u.from && pn(u.from), to = u.to && pn(u.to);
-  const said = [from || t.whereYouAre, t.to, to || t.anyDirection, ...parts].join(' ');
+  const then = (u.then || []).map(pn);
+  const arrow = <><span aria-hidden="true"> → </span><span className="sr-only"> {t.toWord} </span></>;
   return (
-    <button className="understood" onClick={onEdit} aria-label={`${t.lookingFor(said)}${heard ? ` ${t.youSaid}: ${heard}.` : ''} ${t.tapToEdit}`}>
+    <button className="understood" onClick={onEdit} >
       <span className="u-trip">
         {from ? from : <span className="u-missing">{t.fromMissing}</span>}
-        <span aria-hidden="true"> → </span>
+        {arrow}
         <b>{to || t.anyDirection}</b>
+        {then.map((x, i) => <React.Fragment key={i}>{arrow}{x}</React.Fragment>)}
       </span>
       {!t.compact && parts.map(x => <span key={x} className="u-tag">{x}</span>)}
       <span className="heard-fix"><Icon name="edit" />{!t.compact && t.edit}</span>
+      <span className="sr-only">{heard ? `${t.youSaid}: ${heard}. ` : ''}{t.tapToEdit}</span>
     </button>
   );
 }
@@ -162,6 +169,14 @@ function Main({ net }) {
   }, [view.seq]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = setInterval(() => setNow(nowMinutes()), 5000); return () => clearInterval(t); }, []);
   useEffect(() => () => { stopListening(); stopSpeaking(); clearTimeout(reminderTimer.current); }, []);
+  // Leaving the page or switching apps: stop talking and stop listening.
+  useEffect(() => {
+    const quiet = () => { if (document.hidden) { stopListening(); stopSpeaking(); setPartial(''); setPhase('idle'); } };
+    const leave = () => { stopListening(); stopSpeaking(); };
+    document.addEventListener('visibilitychange', quiet);
+    window.addEventListener('pagehide', leave);
+    return () => { document.removeEventListener('visibilitychange', quiet); window.removeEventListener('pagehide', leave); };
+  }, []);
   useEffect(() => {
     const onKey = e => { if (e.key.toLowerCase() === 'p' && e.target.tagName !== 'INPUT') setPresenter(v => !v); };
     window.addEventListener('keydown', onKey);
@@ -219,15 +234,17 @@ function Main({ net }) {
         ...meta, intent: s.intent,
         from: typeof s.origin === 'string' ? refName(net, s.origin) : Array.isArray(s.origin) ? 'unclear' : null,
         fromGps: s.origin && s.origin === prefs.origin,
-        to: typeof s.destination === 'string' ? refName(net, s.destination) : Array.isArray(s.destination) ? 'unclear' : null,
+        to: typeof s.destination === 'string' ? [refName(net, s.destination), ...(s.stops || []).slice(1).map(x => x.name)].join(', then ') : Array.isArray(s.destination) ? 'unclear' : null,
         mode: s.mode, tamil: [...(read !== meta.text ? [`read as: ${read}`] : []), ...words.map(w => `${w} = ${TAMIL_LEXICON[w]}`)], decision: decisionOf(reply)
       });
     }
     if (!reply.speech) return setPhase('idle');
+    // Answers off: the reply is on screen. The mic waits for a tap, since nothing says "your turn".
+    if (prefs.muted) return setPhase('idle');
     setPhase('speaking');
     say(reply, () => (reply.listen && recognitionSupported() ? startListening() : setPhase('idle')));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [say, scheduleReminder, prefs.origin]);
+  }, [say, scheduleReminder, prefs.origin, prefs.muted]);
 
   const handle = useCallback((text, confidence = 1, source = 'voice') => {
     const t0 = performance.now();
@@ -249,8 +266,9 @@ function Main({ net }) {
       lang: prefs.voice === 'ta' ? 'ta-IN' : 'en-IN',
       onPartial: setPartial,
       onResult: (text, conf) => { tone('end'); handle(text, conf, 'voice'); },
-      onSilence: () => { setPartial(''); const out = onSilence(dialog.current); dialog.current = out.state; show(out.reply); },
+      onSilence: () => { setPartial(''); setPhase('idle'); const out = onSilence(dialog.current); dialog.current = out.state; show(out.reply); },
       onError: err => {
+        logError('microphone', { name: err, message: err });
         setPhase('idle'); setPartial('');
         if (err === 'not-allowed' || err === 'service-not-allowed') setMicBlocked(true);
         setView(v => ({
@@ -268,7 +286,7 @@ function Main({ net }) {
   };
   const micLabel = phase === 'listening' ? t.micStop : phase === 'speaking' ? t.micInterrupt : micBlocked ? t.micBlocked : t.micAsk;
   const micHint = phase === 'listening' ? t.hintStop : phase === 'speaking' ? t.hintInterrupt : micBlocked ? t.hintBlocked : t.hintSpeak;
-  const setVoice = v => { stopSpeaking(); setPrefs(p => ({ ...p, voice: v })); };
+  const setVoice = v => { stopSpeaking(); if (phase === 'speaking') setPhase('idle'); setPrefs(p => ({ ...p, voice: v })); };
 
   const startOver = () => {
     stopListening(); stopSpeaking();
@@ -279,7 +297,14 @@ function Main({ net }) {
   };
   const again = () => { if (last.current.speech) { setPhase('speaking'); say(last.current, () => setPhase('idle')); } };
 
-  const pickOrigin = ref => { setPrefs(p => ({ ...p, origin: ref, originFromTalk: false })); setSheet(null); };
+  // Changing the starting point while an answer is on screen answers the same question again from
+  // the new place; before, the old answer stayed up under the new "From".
+  const pickOrigin = ref => {
+    setPrefs(p => ({ ...p, origin: ref, originFromTalk: false })); setSheet(null);
+    const out = changeOrigin(dialog.current, ref, ctx());
+    dialog.current = out.state;
+    if (out.reply) { stopListening(); show(out.reply); }
+  };
   const useDemoTime = () => { demoTime = [8, 30]; setDemo(clock(510)); setNow(nowMinutes()); startOver(); };
   const locate = () => {
     if (!navigator.geolocation) return;
@@ -301,6 +326,14 @@ function Main({ net }) {
 
   const elapsed = Math.max(0, now - view.receivedAt);
   const card = view.card;
+  // The ride's time has passed: offer the next one instead of leaving a stale answer up.
+  const rideGone = card && ['next', 'plan'].includes(card.kind) && !card.at && card.wait - elapsed < GONE;
+  const age = net.meta?.feedDate ? Math.floor((Date.now() - new Date(net.meta.feedDate)) / (30.4 * 86400000)) : 0;
+  const stale = age >= 6 ? age : 0;
+  // After a mic problem: one tap to try again (not when the mic is blocked; that needs a setting).
+  const retry = view.error && !micBlocked && recognitionSupported() && (
+    <button className="wide-btn" onClick={startListening}><Icon name="mic" />{t.tryAgain}</button>
+  );
   const hasAnswer = Boolean(card || view.speech || heard);
   const rideCard = card && ['next', 'plan', 'platform', 'last'].includes(card.kind);
   // Tap lists never offer the place already set for the other end ("from T. Nagar" when going to T. Nagar).
@@ -319,7 +352,7 @@ function Main({ net }) {
             <Icon name="drop" className="chev" />
           </button>
           <button className="lang-toggle" aria-pressed={ta} onClick={() => setVoice(ta ? 'en' : 'ta')}
-            aria-label={t.langToggle(ta)}><span lang="ta">தமிழ்</span></button>
+            aria-label={`தமிழ். ${t.langToggle(ta)}`}><span lang="ta">தமிழ்</span></button>
           <button className="icon-btn" onClick={() => setSheet('settings')} aria-label={t.settings}>
             <Icon name="tune" />
           </button>
@@ -395,7 +428,14 @@ function Main({ net }) {
                 </div>
               )}
 
-              <RouteBoard ref={answerRef} card={card} elapsed={elapsed} onReplay={again} t={t} pn={pn} />
+              <RouteBoard ref={answerRef} card={card} elapsed={elapsed} onReplay={again} stale={stale} t={t} pn={pn} />
+              {rideGone && <button className="wide-btn primary" onClick={() => handle('the next one', 1, 'action')}>{t.showNext}</button>}
+
+              {card && view.understood?.then?.length > 0 && (
+                <button className="wide-btn next-stop" onClick={() => handle('next stop', 1, 'action')}>
+                  <span>{t.nextStop(pn(view.understood.to), pn(view.understood.then[0]))}</span>
+                </button>
+              )}
 
               {rideCard && (
                 <>
@@ -431,6 +471,7 @@ function Main({ net }) {
               )}
 
               {view.error && <p className="error" role="alert">{view.error}</p>}
+              {retry}
 
               {chips.length > 0 && (
                 <div className="fallback">
@@ -445,7 +486,7 @@ function Main({ net }) {
             </section>
           )}
 
-          {!hasAnswer && view.error && <p className="error" role="alert">{view.error}</p>}
+          {!hasAnswer && view.error && <><p className="error" role="alert">{view.error}</p>{retry}</>}
         </div>
 
         <footer className="dock">

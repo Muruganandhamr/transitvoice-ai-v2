@@ -6,7 +6,7 @@ import Icon, { ModeIcon3D } from './Icon.jsx';
 // t: screen strings for the chosen language (lib/i18n.jsx). pn: area names in that language.
 export function ModeTag({ mode, t = strings('en'), iconOnly = false }) {
   return (
-    <span className={`mode mode-${mode}`} aria-label={iconOnly || t.compact ? t.mode[mode] : undefined}>
+    <span className={`mode mode-${mode}`} role={iconOnly || t.compact ? 'img' : undefined} aria-label={iconOnly || t.compact ? t.mode[mode] : undefined}>
       <ModeIcon3D mode={mode} />
       {!(iconOnly || t.compact) && t.mode[mode]}
     </span>
@@ -18,8 +18,11 @@ export { ModeIcon3D as ModeIcon };
 // Minutes left, counted down live from when the answer arrived. These are timetable times, so the
 // board never says a bare "Now" (that reads as live tracking); it says "Due now".
 const left = (wait, elapsed) => Math.max(0, wait - elapsed);
+// Past its time by this many minutes: stop saying "Due now" and offer the next one.
+export const GONE = -1.5;
 function Minutes({ value, t }) {
   const m = Math.round(value);
+  if (value < GONE) return <span className="board-min board-due-long">{t.gone}</span>;
   if (m <= 0) return <span className={`board-min${t.due.length > 4 ? ' board-due-long' : ''}`}>{t.due}</span>;
   return <span className="board-min">{m}<small> {t.min}</small></span>;
 }
@@ -34,7 +37,9 @@ function RouteId({ mode, id, t, pn }) {
   );
 }
 
-const Sched = ({ t }) => <p className="board-sched">{t.sched}</p>;
+// The clock time next to the countdown, so nobody mistakes a countdown for live tracking.
+const When = ({ card, t }) => (card.depAt ? <p className="board-sub board-when">{t.schedAt(card.depAt, card.arriveAt)}</p> : null);
+const Sched = ({ t, stale }) => <p className="board-sched">{stale ? t.stale(stale) : t.sched}</p>;
 
 // The board is plain content, so screen readers read the route, time and stop. Tapping anywhere on
 // it still replays the answer (one hand is often holding a bag or a child); the real control for
@@ -53,7 +58,7 @@ const Board = forwardRef(function Board({ className, onReplay, t, children }, re
   );
 });
 
-const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, t = strings('en'), pn = n => n }, ref) {
+const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, stale = 0, t = strings('en'), pn = n => n }, ref) {
   if (!card) return null;
   const to = pn(card.to);
   const dest = <span className="board-dest clip" title={t.toPlace(to)}>{t.toPlace(to)}</span>;
@@ -101,7 +106,7 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, t =
       </div>
       <p className="board-sub">{card.gone ? t.alreadyLeft : t.leavesIn(Math.max(1, Math.round(left(card.wait, elapsed))))}</p>
       <p className="board-sub clip" title={card.from}>{t.fromAt(pn(card.from))}</p>
-      <Sched t={t} />
+      <Sched t={t} stale={stale} />
     </Board>
   );
 
@@ -115,7 +120,8 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, t =
       <div className="board-main">
         <span className="board-min">{roundMin(card.at ? card.total : card.total - elapsed)}<small> {t.minTrip}</small></span>
       </div>
-      <p className="board-sub">{card.at ? t.leavesAt(card.at) : t.leavesAbout(Math.max(1, Math.round(left(card.wait, elapsed))))}</p>
+      <p className="board-sub">{card.at ? t.leavesAt(card.at) : card.wait - elapsed < GONE ? t.gone : t.leavesAbout(Math.max(1, Math.round(left(card.wait, elapsed))))}</p>
+      <When card={card} t={t} />
       <ol className="legs">
         {card.legs.map((l, i) => {
           const first = i === card.legs.findIndex(x => x.mode !== 'walk');
@@ -135,7 +141,7 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, t =
           );
         })}
       </ol>
-      <Sched t={t} />
+      <Sched t={t} stale={stale} />
     </Board>
   );
 
@@ -153,8 +159,9 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, t =
       </div>
       <div className="board-main">
         <RouteId mode={card.mode} id={card.id} t={t} pn={pn} />
-        {card.at ? <span className="board-min board-time">{card.at}</span> : <Minutes value={left(card.wait, elapsed)} t={t} />}
+        {card.at ? <span className="board-min board-time">{card.at}</span> : <Minutes value={card.wait - elapsed} t={t} />}
       </div>
+      <When card={card} t={t} />
       {card.kind === 'platform' || card.platform ? (
         <p className="board-sub board-platform">{card.platform ? t.platform(card.platform) : t.platformMissing}</p>
       ) : null}
@@ -168,7 +175,7 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, t =
       <p className="board-sub dim">
         {next}{card.fare != null ? `${next ? ' · ' : ''}${t.aboutFare(card.fare)}` : ''}
       </p>
-      <Sched t={t} />
+      <Sched t={t} stale={stale} />
     </Board>
   );
 });

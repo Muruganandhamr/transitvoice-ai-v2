@@ -401,8 +401,7 @@
    "ta": "கோயம்பேடு",
    "kind": "area",
    "aliases": [
-    "koyembedu",
-    "cmbt"
+    "koyembedu"
    ],
    "anchors": [
     "Koyambedu",
@@ -2168,6 +2167,26 @@
    "anchors": [
     "Rajiv Gandhi Government General Hospital",
     "General Hospital"
+   ],
+   "radius": 0.5
+  },
+  {
+   "name": "DLF",
+   "ta": "டிஎல்எஃப்",
+   "kind": "landmark",
+   "aliases": [
+    "dlf it park",
+    "dlf porur",
+    "dlf ramapuram",
+    "dlf cyber city",
+    "dlf cybercity",
+    "dls",
+    "tlf",
+    "delf"
+   ],
+   "anchors": [
+    "DLF",
+    "D.L.F."
    ],
    "radius": 0.5
   }

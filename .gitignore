@@ -3,3 +3,4 @@ dist
 .env
 .gtfs
 .cache
+e2e/node_modules

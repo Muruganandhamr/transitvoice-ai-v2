@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { loadNetwork, resolve, directOptions, planTrip, nearestStop, earliestDep, clock } from '../src/lib/network.js';
 import { buildPlaceIndex, findPlaces, parseUtterance, detectIntent, pkey } from '../src/lib/parser.js';
-import { respond, initialState, onSilence } from '../src/lib/dialog.js';
+import { checkNetwork, dropMisplacedStops } from '../scripts/check-network.mjs';
+import { respond, initialState, onSilence, changeOrigin } from '../src/lib/dialog.js';
 
 const net = loadNetwork(JSON.parse(readFileSync(new URL('../public/data/network.json', import.meta.url))));
 const index = buildPlaceIndex(net);
@@ -425,4 +426,240 @@ test('"now" is India time even when the device clock is set to another zone', as
   const d = new Date('2026-12-16T16:12:00Z'); // 9:42 pm Wednesday in Chennai
   assert.equal(Math.floor(minutesOf(d)), 21 * 60 + 42);
   assert.equal(weekdayOf(d), 2);
+});
+
+// ---------- several stops in one question ----------
+const TWO = 'I want to go to Koyambedu first, then I have to go to DLF';
+const isDlf = r => /^p:dlf$/.test(r);
+
+test('"Koyambedu first, then DLF" answers Koyambedu first and keeps DLF for later', () => {
+  let r = say(initialState('p:tambaram'), TWO);
+  assert.equal(r.state.slots.destination, 'p:koyambedu');
+  assert.equal(r.reply.card.to, 'Koyambedu');
+  assert.deepEqual(r.reply.understood.then, ['DLF']);
+  assert.match(r.reply.speech, /^First, Tambaram to Koyambedu\./);
+  r = say(r.state, 'next stop');
+  assert.equal(r.state.slots.origin, 'p:koyambedu');
+  assert.ok(isDlf(r.state.slots.destination));
+  assert.equal(r.reply.card.to, 'DLF');
+  assert.deepEqual(r.reply.understood.then, []);
+});
+
+test('two stops with no starting point: asks once, then answers the first trip', () => {
+  let r = say(initialState(), TWO);
+  assert.equal(r.reply.ask, 'origin');
+  assert.deepEqual(r.reply.understood.then, ['DLF']);
+  r = say(r.state, 'from T. Nagar');
+  assert.equal(r.reply.card.to, 'Koyambedu');
+  assert.deepEqual(r.reply.understood.then, ['DLF']);
+});
+
+test('other ways of saying two stops keep the right order', () => {
+  for (const q of ['first Koyambedu then DLF', 'Koyambedu and then DLF', 'go to Koyambedu after that DLF', 'go to DLF but first go to Koyambedu',
+    'DLF via Koyambedu', 'bus to Koyambedu and DLF', 'go to Koyambedu then from Koyambedu to DLF', 'Koyambedu poitu DLF poganum',
+    'Koyambedu poganum appuram DLF poganum', 'கோயம்பேடு போயிட்டு அப்புறம் டிஎல்எஃப் போகணும்']) {
+    const r = say(initialState('p:adyar'), q);
+    assert.equal(r.state.slots.origin, 'p:adyar', q);
+    assert.equal(r.state.slots.destination, 'p:koyambedu', q);
+    assert.deepEqual(r.reply.understood.then, ['DLF'], q);
+  }
+});
+
+test('already at the first stop: goes straight to the second', () => {
+  const r = say(initialState('p:koyambedu'), TWO);
+  assert.equal(r.reply.card.to, 'DLF');
+  assert.match(r.reply.speech, /already at Koyambedu/);
+});
+
+test('a second place it cannot recognise is mentioned, and can be added', () => {
+  let r = say(initialState('p:adyar'), 'go to Koyambedu first then go to Xyzzyplex');
+  assert.equal(r.reply.card.to, 'Koyambedu');
+  assert.match(r.reply.speech, /not the place after it/);
+  r = say(r.state, 'then DLF');
+  assert.deepEqual(r.reply.understood.then, ['DLF']);
+});
+
+test('one-destination questions are not mistaken for two stops', () => {
+  for (const q of ['first bus to Koyambedu', 'next bus from Adyar to Guindy', 'Koyambedu bus eppo varum', 'how to go Koyambedu to DLF', 'bus to Guindy then'])
+    assert.equal(parseUtterance(q, index).stops, null, q);
+  const p = parseUtterance('how to go Koyambedu to DLF', index);
+  assert.equal(p.origin.refs[0].ref, 'p:koyambedu');
+});
+
+test('reminder on the first trip does not lose the second', () => {
+  let r = say(initialState('p:t-nagar'), TWO);
+  r = say(r.state, 'remind me when it is two stops away');
+  r = say(r.state, 'next stop');
+  assert.equal(r.reply.card.to, 'DLF');
+});
+
+test('changing the starting point answers the same question again', () => {
+  const r = say(initialState('p:tambaram'), TWO);
+  const c = changeOrigin(r.state, 'p:guindy', MORNING);
+  assert.match(c.reply.speech, /^First, Guindy to Koyambedu/);
+  assert.equal(changeOrigin(initialState(), 'p:guindy', MORNING).reply, null);
+});
+
+test('each stop keeps its own mode and time', () => {
+  let r = say(initialState('p:tambaram'), 'metro to Koyambedu then bus to DLF at 6 pm');
+  assert.equal(r.state.slots.mode, 'metro');
+  assert.equal(r.state.slots.when, null);
+  r = say(r.state, 'next stop');
+  assert.equal(r.state.slots.mode, 'bus');
+  assert.equal(r.state.slots.when.label, 'at 6 pm');
+  r = say(initialState('p:tambaram'), 'Koyambedu by bus then Airport by metro');
+  assert.equal(r.state.slots.mode, 'bus');
+  assert.equal(say(r.state, 'next stop').state.slots.mode, 'metro');
+});
+
+test('four stops are answered in order, and an unknown one is mentioned', () => {
+  let r = say(initialState('p:adyar'), 'go to Koyambedu then T Nagar then Guindy then Velachery');
+  const seen = [r.reply.understood.to];
+  while (r.reply.understood.then.length) { r = say(r.state, 'next stop'); seen.push(r.reply.understood.to); }
+  assert.deepEqual(seen, ['Koyambedu', 'T. Nagar', 'Guindy', 'Velachery']);
+  for (const q of ['go to Koyambedu then DLF and then back home', 'go to Koyambedu then Xyzzyplex then DLF'])
+    assert.match(say(initialState('p:adyar'), q).reply.speech, /didn't catch one/, q);
+  assert.doesNotMatch(say(initialState('p:adyar'), TWO).reply.speech, /didn't catch/);
+});
+
+test('two stops survive what a phone microphone does to them', () => {
+  const plan = (q, to, then) => {
+    const r = say(initialState('p:tambaram'), q);
+    assert.equal(r.reply.understood?.to, to, q);
+    assert.deepEqual(r.reply.understood.then, then, q);
+  };
+  for (const y of ['D L F', 'DLS', 'TLF', 'DLF IT Park', 'DLF Porur']) plan(`go to Koyambedu first then I have to go to ${y}`, 'Koyambedu', ['DLF']);
+  plan('go to Koyambedu first than go to DLF', 'Koyambedu', ['DLF']);
+  plan('bus to Kindi than metro to airport', 'Guindy', ['Airport Metro']);
+  plan('bus to Guindy metro to airport', 'Guindy', ['Airport Metro']);
+  for (const y of ['d l of', 'dealer', 'delve'])
+    assert.match(say(initialState('p:tambaram'), `go to Koyambedu first then go to ${y}`).reply.speech, /not the place after it/, y);
+  for (const q of ['next', 'next top', 'nest stop', 'next shop'])
+    assert.equal(say(say(initialState('p:tambaram'), TWO).state, q).reply.understood?.to, 'DLF', q);
+});
+
+test('a garbled first stop is asked for, not skipped', () => {
+  let r = say(initialState('p:tambaram'), 'bus to Indy then metro to airport');
+  assert.match(r.reply.speech, /Where are you going first/);
+  r = say(r.state, 'to Guindy');
+  assert.equal(r.reply.understood.to, 'Guindy');
+  assert.equal(r.reply.understood.then.length, 1);
+});
+
+test('the phone stops listening at a pause: "Koyambedu first" can be completed', () => {
+  let r = say(initialState('p:tambaram'), 'I want to go to Koyambedu first');
+  assert.match(r.reply.speech, /not the place after it/);
+  r = say(r.state, 'then I have to go to DLF');
+  assert.equal(r.reply.understood.to, 'Koyambedu');
+  assert.deepEqual(r.reply.understood.then, ['DLF']);
+});
+
+// ---------- timetable data ----------
+const raw = JSON.parse(readFileSync(new URL('../public/data/network.json', import.meta.url)));
+test('the timetable file passes every data check, and the checks catch bad data', () => {
+  assert.deepEqual(checkNetwork(raw), []);
+  const bad = structuredClone(raw);
+  bad.patterns[0].o = bad.patterns[0].o.map(() => 0).fill(-5, 1);
+  assert.ok(checkNetwork(bad).length);
+});
+
+test('a stop placed 10 km off the route is left out, and the rest of the trip kept', () => {
+  const at = (lat, lng, t) => ({ lat, lng, t });
+  const trip = [at(13.0878, 80.19, 0), at(13.0759, 80.2788, 3), at(13.0822, 80.1984, 7)];
+  assert.equal(dropMisplacedStops(trip).length, 2);
+  const fine = [at(13.0878, 80.19, 0), at(13.085, 80.195, 2), at(13.0822, 80.1984, 4)];
+  assert.equal(dropMisplacedStops(fine).length, 3);
+});
+
+test('an area only offers bus stops that are really in it', () => {
+  const names = id => resolve(net, id).stops.map(x => net.stops[x.g].name);
+  assert.ok(!names('p:adyar').includes('Adyar Gate'));
+  assert.ok(!names('p:velachery').includes('Velachery Main Road'));
+  assert.ok(resolve(net, 'p:velachery').stops.some(x => net.stops[x.g].mode === 'train'));
+});
+
+test('from an area, never offers a ride that leaves before anyone could reach the stop', () => {
+  for (let m = 6 * 60; m < 22 * 60; m += 47) {
+    const c = say(initialState('p:adyar'), 'next bus to T Nagar', at(0, m)).reply.card;
+    if (c.kind === 'next') assert.ok(c.wait >= 3, `${c.wait} at ${clock(m)}`);
+  }
+});
+
+test('answers show the scheduled clock time and arrival, not only a countdown', () => {
+  const c = say(initialState('p:adyar'), 'next bus to T Nagar').reply.card;
+  assert.match(c.depAt, /^\d{1,2}:\d\d am$/);
+  assert.match(c.arriveAt, /^\d{1,2}:\d\d am$/);
+});
+
+// ---------- follow-up questions ----------
+const chat = (origin, ...qs) => qs.reduce((r, q) => say(r.state, q), { state: initialState(origin) });
+
+test('the language examples from the improvement blueprint', () => {
+  const to = (q, o = 'p:adyar') => chat(o, q).reply.understood;
+  assert.equal(to('Guindy poga entha bus?').to, 'Guindy');
+  assert.match(chat('p:adyar', 'T Nagar bus eppo varum?').reply.speech, /by the timetable/);
+  assert.deepEqual([to('Anna Nagar la irundhu airport poganum').from, to('Anna Nagar la irundhu airport poganum').to], ['Anna Nagar', 'Chennai Airport']);
+  assert.equal(chat(null, 'Tambaram to Central train iruka?').reply.card.mode, 'train');
+  assert.equal(to('கிண்டிக்கு எப்படி போகணும்').to, 'Guindy');
+  for (const q of ['Bus miss aayiduchu, vera route iruka?', 'பஸ் மிஸ் ஆயிடுச்சு, வேற வழி இருக்கா?']) {
+    const a = chat('p:adyar', 'next bus to T Nagar'), b = say(a.state, q);
+    assert.notEqual(b.reply.card.id, a.reply.card.id, q);
+    assert.equal(b.reply.understood.to, 'T. Nagar', q);
+  }
+});
+
+test('"I missed it" and "the next one" give a later departure; "any other way" gives another route', () => {
+  const a = chat('p:adyar', 'next bus to T Nagar');
+  for (const q of ['I missed the bus', 'what time is the next one', 'next bus']) assert.ok(say(a.state, q).reply.card.wait > a.reply.card.wait, q);
+  assert.notEqual(say(a.state, 'any other way').reply.card.id, a.reply.card.id);
+});
+
+test('changing one thing keeps the rest of the question', () => {
+  const a = chat('p:guindy', 'next bus to Airport');
+  assert.equal(say(a.state, 'what about metro').reply.card.mode, 'metro');
+  assert.equal(say(a.state, 'what about tomorrow morning').reply.understood.when, 'tomorrow morning');
+  assert.equal(say(a.state, 'from Tambaram').reply.understood.from, 'Tambaram');
+  assert.equal(say(a.state, 'from Tambaram').reply.understood.to, 'Chennai Airport');
+  const back = say(a.state, 'go back').reply.understood;
+  assert.deepEqual([back.from, back.to], ['Chennai Airport', 'Guindy']);
+  assert.equal(say(a.state, 'what about Velachery').reply.understood.to, 'Velachery');
+});
+
+test('questions about the answer: how long, why, where, live, repeat', () => {
+  const a = chat('p:adyar', 'next bus to T Nagar');
+  assert.match(say(a.state, 'how long will it take').reply.speech, /^About \d+ minutes/);
+  assert.match(say(a.state, 'why this bus').reply.speech, /directly|only direct/);
+  assert.match(say(a.state, 'where do I get on').reply.speech, /^Get on at/);
+  assert.match(say(a.state, 'is it live').reply.speech, /timetable times/);
+  assert.equal(say(a.state, 'say again').reply.speech, a.reply.speech);
+});
+
+test('a follow-up with nothing to follow asks where to go, never "I don\'t know a place called Missed"', () => {
+  for (const q of ['I missed the bus', 'any other way', 'how long will it take', 'go back']) assert.equal(chat('p:adyar', q).reply.ask, 'destination', q);
+});
+
+test('2,000 random trips across the city: no crashes, and every plan can really be ridden', () => {
+  let seed = 7;
+  const rnd = n => { seed = (seed * 16807) % 2147483647; return seed % n; };
+  for (let i = 0; i < 2000; i++) {
+    const a = net.places[rnd(net.places.length)], b = net.places[rnd(net.places.length)];
+    if (a === b) continue;
+    const from = resolve(net, a.ref), to = resolve(net, b.ref), T = 360 + rnd(900), day = rnd(7);
+    say(initialState(a.ref), `next bus to ${b.name}`, { net, index, nowMin: T, weekday: day });
+    const trip = planTrip(net, from, to, T, day);
+    if (!trip) continue;
+    let g = trip.legs[0].from, t = T;
+    for (const l of trip.legs) {
+      assert.equal(l.from, g, `${a.name} -> ${b.name}: legs join up`);
+      if (l.mode === 'walk') t += l.minutes; else { assert.ok(l.dep >= t - 0.01, `${a.name} -> ${b.name}: can catch ${l.label}`); t = l.arr; }
+      g = l.to;
+    }
+    assert.ok(to.stops.some(x => x.g === g), `${a.name} -> ${b.name}: ends there`);
+  }
+});
+
+test('"last bus" then "remind me" works, and a bus number does not leak into later questions', () => {
+  assert.ok(chat('p:adyar', 'last bus to T Nagar', 'remind me').reply.speech);
+  for (const q of ['go back', 'cheapest', 'tomorrow morning'])
+    assert.doesNotMatch(chat('p:adyar', 'bus 19 to T Nagar', q).reply.speech, /null|undefined/, q);
 });

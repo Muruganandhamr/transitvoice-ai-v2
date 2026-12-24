@@ -169,3 +169,25 @@ Result: 40/40 on the original set, and 24/25 on 25 new questions written afterwa
 - Every touch target is at least 48px.
 - Every text colour pair is at least 5:1 contrast in both themes.
 - The Metro Blue and Green lines are coloured by line.
+
+# v2.8: two stops in one question
+
+**Problem:** "I want to go to Koyambedu first, then I have to go to DLF" dropped Koyambedu and answered a trip from the saved starting point (Tambaram) to DLF. The parser had room for one destination, so the last place replaced the first. "Koyambedu, then DLF" was worse: it treated DLF as the starting point.
+
+- **One trip at a time.** It answers the first trip, shows Tambaram → Koyambedu → DLF at the top, and offers "Done at Koyambedu? Next: DLF". Saying "next stop" does the same. It gives no time for the second trip up front, because nobody knows how long the person will stay at the first place.
+- **The starting point is spoken** on these trips ("First, Tambaram to Koyambedu"), so a wrong one is caught by ear.
+- **Changing "From" answers again.** Before, the old answer stayed on screen under the new starting point.
+- **No silent drops.** If the second place isn't recognised, it says so, and "then DLF" adds it.
+- **Each stop keeps its own mode and time.** "Metro to Koyambedu, then bus to DLF at 6 pm" doesn't put 6 pm or the metro on the wrong trip. Any number of stops works, in the order said; it doesn't reorder them to save time.
+- **Built for mishearing.** "Than" counts as "then", "next top" counts as "next stop", and "DLS" finds DLF. If the first place is garbled it asks for it; if the phone stops listening after "Koyambedu first", "then DLF" completes the trip.
+- **Tradeoff:** two-stop replies are up to four short sentences, against the usual limit of two.
+
+# v2.9: reliability pass against the Improvement Blueprint
+
+- **Follow-ups need no destination.** "Missed it", "any other way?" and "what about the metro?" all failed before, though they are what people say next. They now read against the trip on screen.
+- **Clock time beside the countdown.** A countdown alone looks like live tracking. Once the time passes, the board says "Likely left" instead of "Due now" for ever.
+- **Three-minute rule.** "I'm in Adyar" is an area, not a stop, so rides leaving in under 3 minutes are skipped. From an exact stop they still show.
+- **The build checks the timetable.** Random-trip testing found a planner crash (about 1 trip in 650) and a stop placed 10 km off 25 trip patterns. Both are now tests.
+- **Not built, on purpose:** a separate "simple mode" (the main screen should be the simple one), a language model (rules can be checked and can't invent a bus), and asking "scheduled or live?" (every answer already says it is the timetable, so the question would only add a step).
+
+The first decision in this file (a layer on Chennai One) was replaced in Dec 2026: TransitVoice is a standalone app.

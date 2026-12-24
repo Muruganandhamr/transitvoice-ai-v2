@@ -158,7 +158,7 @@ export function earliestDep(net, p, i, T, weekday) {
 }
 
 // Every direct ride from any origin stop to any destination stop. One per route label, best first.
-export function directOptions(net, from, to, T, weekday, { mode = null, horizon = 240 } = {}) {
+export function directOptions(net, from, to, T, weekday, { mode = null, horizon = 240, avoid = null } = {}) {
   const dest = new Map(to.stops.map(x => [x.g, x.walk]));
   const best = new Map();
   for (const o of from.stops) {
@@ -166,6 +166,7 @@ export function directOptions(net, from, to, T, weekday, { mode = null, horizon 
     for (let k = 0; k < sp.length; k += 2) {
       const p = net.patterns[sp[k]], i = sp[k + 1];
       if (mode && p.mode !== mode) continue;
+      if (avoid?.includes(`${p.mode}:${p.label}`)) continue; // "any other way?"
       let j = -1;
       for (let x = i + 1; x < p.s.length; x++) if (dest.has(p.s[x]) && p.s[x] !== o.g) { j = x; break; }
       if (j < 0) continue;
@@ -204,7 +205,7 @@ export function lastDeparture(net, from, to, weekday, { mode = null } = {}) {
       for (let t = p.t.length - 1; t >= 0; t--) {
         if (!runs(net, p, t, weekday)) continue;
         const dep = p.t[t] + p.o[i];
-        if (!best || dep > best.dep) best = { p, i, j, from: o.g, to: p.s[j], dep, arr: dep + p.o[j] - p.o[i] };
+        if (!best || dep > best.dep) best = { p, pi: sp[k], i, j, from: o.g, to: p.s[j], dep, arr: dep + p.o[j] - p.o[i] };
         break;
       }
     }
@@ -216,10 +217,12 @@ export function lastDeparture(net, from, to, weekday, { mode = null } = {}) {
 export function routeAt(net, from, label, T, weekday) {
   const best = new Map();
   // People will walk further for a bus they know by number: look up to about 1.2 km away.
+  // An area is wider than a stop, so allow a little more from its middle.
+  const reach = from.kind === 'area' ? 1.8 : 1.2;
   const near = new Map(from.stops.map(o => [o.g, o.walk]));
   for (const s of net.stops) {
     const d = km(s, from);
-    if (d <= 1.2 && !near.has(s.i)) near.set(s.i, Math.max(1, Math.round(d * 1.3 / 4.5 * 60)));
+    if (d <= reach && !near.has(s.i)) near.set(s.i, Math.max(1, Math.round(d * 1.3 / 4.5 * 60)));
   }
   for (const [g, walk] of near) {
     const o = { g, walk };
@@ -246,7 +249,7 @@ export function nearestOnRoute(net, from, label) {
 
 // Trip planner: RAPTOR over route patterns, up to `maxRides` vehicles, with short walks between
 // stops. Prefers fewer changes unless a change saves real time.
-export function planTrip(net, from, to, T, weekday, { maxRides = 3, horizon = 300, changeCost = 8, mode = null } = {}) {
+export function planTrip(net, from, to, T, weekday, { maxRides = 3, horizon = 300, changeCost = 8, mode = null, avoid = null } = {}) {
   const n = net.stops.length;
   const destWalk = new Map(to.stops.map(x => [x.g, x.walk]));
   const best = new Float64Array(n).fill(INF);
@@ -270,6 +273,7 @@ export function planTrip(net, from, to, T, weekday, { maxRides = 3, horizon = 30
       for (let q = 0; q < sp.length; q += 2) {
         const pi = sp[q], i = sp[q + 1];
         if (mode && net.patterns[pi].mode !== mode) continue; // "metro to X": metro rides only
+        if (avoid?.includes(`${net.patterns[pi].mode}:${net.patterns[pi].label}`)) continue;
         if (!queue.has(pi) || i < queue.get(pi)) queue.set(pi, i);
       }
     }
@@ -295,14 +299,17 @@ export function planTrip(net, from, to, T, weekday, { maxRides = 3, horizon = 30
         }
       }
     }
-    // Walk from stops reached by a ride to stops nearby (bus stop <-> station).
+    // Walk from stops reached by a ride to stops nearby (bus stop <-> station). Each walk starts
+    // from the ride itself, kept separately: a shorter walk to the same stop may replace its label,
+    // and following that led to "walk, then walk" with no ride (it crashed 1 trip in 500).
+    const rides = new Map(label), rideAt = new Map([...reached].map(g => [g, cur[g]]));
     for (const g of [...reached]) {
       for (const [h, w] of net.walks[g]) {
-        const arr = cur[g] + w;
+        const arr = rideAt.get(g) + w;
         if (arr < best[h] && arr < bound) { cur[h] = arr; best[h] = arr; label.set(h, { type: 'walk', from: g, w }); reached.add(h); }
       }
     }
-    rounds.push({ tau: cur, label });
+    rounds.push({ tau: cur, label, rides, rideAt });
     marked = reached;
   }
   // Pick the best arrival, charging a little for each change.
@@ -310,8 +317,8 @@ export function planTrip(net, from, to, T, weekday, { maxRides = 3, horizon = 30
   rounds.forEach((r, k) => {
     if (!k) return;
     for (const [g, w] of destWalk) {
-      if (r.tau[g] >= INF || r.label.get(g)?.type !== 'ride') continue;
-      const arr = r.tau[g] + w;
+      if (!r.rideAt.has(g)) continue;
+      const arr = r.rideAt.get(g) + w;
       const score = arr + changeCost * (k - 1);
       if (!pick || score < pick.score) pick = { k, g, arr, score };
     }
@@ -319,10 +326,11 @@ export function planTrip(net, from, to, T, weekday, { maxRides = 3, horizon = 30
   if (!pick) return null;
   // Walk back through the labels to list the legs.
   const legs = [];
-  let g = pick.g, k = pick.k;
+  let g = pick.g, k = pick.k, end = true;
   while (k > 0) {
-    let lab = rounds[k].label.get(g);
-    if (lab.type === 'walk') { legs.unshift({ mode: 'walk', from: lab.from, to: g, minutes: lab.w }); g = lab.from; lab = rounds[k].label.get(g); }
+    let lab = end ? rounds[k].rides.get(g) : rounds[k].label.get(g);
+    end = false;
+    if (lab.type === 'walk') { legs.unshift({ mode: 'walk', from: lab.from, to: g, minutes: lab.w }); g = lab.from; lab = rounds[k].rides.get(g); }
     const p = net.patterns[lab.pi];
     legs.unshift({ mode: p.mode, label: p.label, p, pi: lab.pi, i: lab.b, j: lab.a, from: p.s[lab.b], to: p.s[lab.a],
       dep: lab.start + p.o[lab.b], arr: lab.start + p.o[lab.a] });

@@ -151,6 +151,8 @@ html:lang(ta) .board-route.board-route-name { font-size: calc(var(--display-m) *
 .board-min small { font-size: .34em; font-weight: 400; margin-left: .15em; letter-spacing: 0; color: var(--c2); }
 .board-time { font-size: var(--display-m); }
 .board-sub { font-size: var(--body-l); color: var(--c); margin-top: 6px; line-height: 1.35; }
+.board-when { font-weight: 700; }
+.wide-btn + .error, .error + .wide-btn, .board + .wide-btn { margin-top: 12px; }
 .board-sub b { font-weight: 700; }
 .board-sub.dim { color: var(--c2); }
 .board-sub.dim:empty { display: none; }
@@ -320,6 +322,8 @@ html:lang(ta) .board-min small { font-size: .32em; }
   border: 1px solid var(--md-sys-color-outline); background: transparent; color: var(--md-sys-color-primary); font-weight: 700; margin-bottom: 12px;
 }
 .wide-btn.primary { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); border-color: transparent; }
+.icon-btn { flex: none; }
+.wide-btn.next-stop { margin: 8px 0; padding: 8px 20px; font-weight: 400; }
 .wide-btn .icon { width: 20px; height: 20px; }
 /* Text fields (outlined) */
 .search, .type-form input {
