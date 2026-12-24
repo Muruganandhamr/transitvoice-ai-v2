@@ -20,13 +20,33 @@ Without Docker:
 ```bash
 npm install
 npm run dev      # http://localhost:3000
-npm test         # 81 tests on the real Chennai network
+npm test         # 97 tests on the real Chennai network
 npm run eval     # 65 off-script questions; prints how many it answers
 npm run eval:ta  # 35 questions in Tamil script
 ```
 
 Demo link with a fixed morning time, a set stop, fast reminders and the AI panel:
 `http://localhost:3000/?time=08:30&day=wed&near=adyar-depot&demo=1&present=1`
+
+## What's new in v3.0: guided trips
+
+Tap **Start trip** under an answer, or say **"start"** / **"polaam"**. The app then guides you one step at a time: walk to the
+stop, wait for the right bus, count the stops, get ready, get down, change, arrive.
+
+- **It follows your phone, not the bus.** GPS is matched to the route's stops. MTC shows live buses on its own website, but we
+  found no published feed for other apps, so the waiting time is still the timetable.
+- **No GPS?** Underground or with location off, it counts by the timetable and says so. It never says "your stop is here" from an estimate.
+  Every step also has a button, so a whole trip works by tapping.
+- **Any bus that goes there.** At the stop it lists other bus numbers that also go to your stop. Tap the one you got on.
+- **When it goes wrong:** late bus, wrong way, passed your stop, too far from the stop. Each has a spoken line and "Find the way from here".
+- **Ask on the way:** "where do I get down?", "how many stops?", "bus varala", "I got down", "end trip". Tamil and Tanglish too.
+- **A reload keeps the trip.** Location is only compared with the timetable on the phone; it is not sent anywhere.
+- **Walking map** opens Google Maps for the street-by-street part. No key.
+
+Try it at a desk: `?near=adyar&time=08:30&day=wed&sim=20` walks and rides a pretend rider 20 times faster than real life.
+
+**Limits:** keep the screen open. A web page can't follow GPS or speak once the phone is locked. Stop positions come from the community
+feed and mark a stop, not which side of the road. It has been tested with simulated trips, not yet on real buses.
 
 ## What's new in v2.9: reliability pass
 
@@ -135,7 +155,10 @@ Each part can be tested alone (`src/lib/`):
 | `tamil.js` | Tamil script to romanised words, endings split off place names |
 | `reply.js` | Builds short spoken replies (max two sentences) and the big on-screen card |
 | `dialog.js` | Pure conversation engine: slots, confirmation, disambiguation, corrections, night answers |
-| `store.js` | Saves settings and recent trips on the device |
+| `journey.js` | The trip guide: steps, matching GPS to the route, alerts, replanning (pure, tested without a browser) |
+| `navtext.js` | What the guide shows and says, English and Tamil |
+| `location.js`, `useJourney.js` | GPS, keeping the screen on, the pretend rider, saving the trip |
+| `store.js` | Saves settings, recent trips and the trip in progress on the device |
 | `components/` | Route board, settings and searchable stop sheet, the "How it understood you" panel |
 | `public/data/network.json` | The whole network, built from GTFS by `scripts/build-network.mjs` |
 | `data/places.json` | Areas and landmarks people say, with Tamil names and spellings. Edit and rebuild. |

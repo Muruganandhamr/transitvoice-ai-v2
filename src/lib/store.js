@@ -17,6 +17,10 @@ export const DEFAULT_PREFS = { textSize: 'large', rate: 'normal', voice: 'en', o
 export const loadPrefs = () => ({ ...DEFAULT_PREFS, ...(read().prefs || {}) });
 export const savePrefs = prefs => write({ ...read(), prefs });
 
+// The guided trip in progress, so a reload or a dropped tab can pick it up again.
+export const loadTrip = () => read().trip || null;
+export const saveTrip = trip => write({ ...read(), trip: trip || null });
+
 export const loadRecents = () => read().recents || [];
 export function addRecent(trip) {
   if (!trip?.from || !trip?.to || trip.from === trip.to) return loadRecents();
