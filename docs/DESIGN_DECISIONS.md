@@ -211,3 +211,11 @@ The first decision in this file (a layer on Chennai One) was replaced in Dec 202
 gave a false "passed your stop", then corrected itself. Simulation is not evidence from riders.
 
 **Still to do with people:** ride real routes with it, check the Tamil lines with native speakers, measure battery use on a low-end phone.
+
+### After the first try on a phone (Murugan, 24 Dec 2026)
+
+| What happened | Change |
+|---|---|
+| The practice link fixed the clock at 8:30 am and moved by itself, and nothing on screen said so | A banner says it is practice, or not the time now, with a way back. Practice uses the time now unless the link sets one |
+| "Done" after arriving went back to the old answer | It goes to the first screen, with "From" set to the place just reached, for that visit only |
+| "Try 8:30 am" could start a real trip on the wrong clock | A trip can't start until the rider taps "Use time now" |

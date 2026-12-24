@@ -43,7 +43,8 @@ stop, wait for the right bus, count the stops, get ready, get down, change, arri
 - **A reload keeps the trip.** Location is only compared with the timetable on the phone; it is not sent anywhere.
 - **Walking map** opens Google Maps for the street-by-street part. No key.
 
-Try it at a desk: `?near=adyar&time=08:30&day=wed&sim=20` walks and rides a pretend rider 20 times faster than real life.
+Try it at a desk: `?near=adyar&sim=20` walks and rides a pretend rider 20 times faster than real life, from the time now. Add
+`&time=08:30&day=wed` at night, when few buses run. A banner says when it is practice or not the real time.
 
 **Limits:** keep the screen open. A web page can't follow GPS or speak once the phone is locked. Stop positions come from the community
 feed and mark a stop, not which side of the road. It has been tested with simulated trips, not yet on real buses.

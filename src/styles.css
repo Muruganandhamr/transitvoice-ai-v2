@@ -428,3 +428,7 @@ html:lang(ta) .board-min small { font-size: .32em; }
 .nav-keep { font-size: var(--label-m); color: var(--c2); line-height: 1.45; }
 .resume { margin-top: 12px; padding: 16px; border-radius: var(--shape-l); background: var(--md-sys-color-surface-container-high); }
 .resume p { font-weight: 700; margin-bottom: 12px; }
+/* The banner's button drops under the text when both don't fit (long Tamil words, extra large text) */
+.banner { flex-wrap: wrap; gap: 0 12px; }
+.banner p { flex: 1 1 9em; min-width: 0; padding: 6px 0; }
+.banner button { max-width: 100%; margin-left: auto; }

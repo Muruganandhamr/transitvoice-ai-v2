@@ -26,7 +26,9 @@ const en = {
   end: 'End trip', endAsk: 'End this trip?', endYes: 'End trip', endNo: 'Keep going', resume: p => `Continue your trip to ${p}?`, resumeYes: 'Continue', finish: 'Done',
   passed: 'You may have passed your stop', passedSub: 'Get down at the next stop.', lost: 'This may be the wrong way', lostSub: 'Ask the conductor if this goes to your stop.',
   far: d => `You are ${d} from this stop`, none: 'No more of these soon', noWay: "I couldn't find a way from here. Ask someone nearby, or start a new question.",
-  privacy: 'Your location stays on this phone.'
+  privacy: 'Your location stays on this phone.',
+  practice: x => `Practice trip. It moves by itself, ${x} times faster.`, practiceEnd: 'Use the real app',
+  notNow: t => `Showing ${t} times, not the time now.`, useNow: 'Use time now', notNowStart: 'A trip can only start with the time now. Tap “Use time now” first.'
 };
 const ta = {
   start: 'பயணம் தொடங்கு', guideTo: p => `→ ${p}`, reach: t => `சுமார் ${t} சேரும்`, stepOf: (a, b) => `படி ${a} / ${b}`,
@@ -43,7 +45,9 @@ const ta = {
   end: 'முடி', endAsk: 'பயணத்தை முடிக்கவா?', endYes: 'பயணத்தை முடி', endNo: 'தொடரவும்', resume: p => `${p} பயணத்தைத் தொடரவா?`, resumeYes: 'தொடரவும்', finish: 'சரி',
   passed: 'உங்கள் நிறுத்தம் கடந்திருக்கலாம்', passedSub: 'அடுத்த நிறுத்தத்தில் இறங்குங்கள்.', lost: 'இது வேறு வழியாக இருக்கலாம்', lostSub: 'நடத்துநரிடம் கேளுங்கள்.',
   far: d => `இந்த நிறுத்தம் ${d} தொலைவில்`, none: 'விரைவில் வேறு வண்டி இல்லை', noWay: 'இங்கிருந்து வழி கிடைக்கவில்லை. அருகில் இருப்பவரிடம் கேளுங்கள்.',
-  privacy: 'உங்கள் இருப்பிடம் இந்தக் கைபேசியிலேயே இருக்கும்.'
+  privacy: 'உங்கள் இருப்பிடம் இந்தக் கைபேசியிலேயே இருக்கும்.',
+  practice: x => `பயிற்சிப் பயணம். தானாக நகரும், ${x} மடங்கு வேகம்.`, practiceEnd: 'உண்மையான ஆப்',
+  notNow: t => `இது ${t} நேரம், இப்போதைய நேரம் அல்ல.`, useNow: 'இப்போதைய நேரம்', notNowStart: 'முதலில் “இப்போதைய நேரம்” தட்டுங்கள்.'
 };
 export const navStrings = lang => (lang === 'ta' ? ta : en);
 

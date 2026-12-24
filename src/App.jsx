@@ -362,9 +362,11 @@ function Main({ net }) {
   const trip = useJourney({ net, nowMinutes, today, onEvent: tellTrip, sim: SIM });
   tripRef.current = trip;
   const canStart = Boolean(dialog.current.trip) && typeof dialog.current.slots.origin === 'string' && typeof dialog.current.slots.destination === 'string';
+  // "Try 8:30 am" is only for looking around at night: guiding a real rider by those times would be wrong.
   const startTrip = () => {
     const d = dialog.current;
     if (!d.trip) return;
+    if (demoTime && !params.has('time')) return setView(v => ({ ...v, error: nav.notNowStart }));
     if (SIM) simFrom = { base: nowMinutes(), t: Date.now() };
     stopListening(); cancelReminder(); setNotice('');
     trip.begin(d.trip, d.slots.origin, d.slots.destination);
@@ -373,6 +375,17 @@ function Main({ net }) {
   startRef.current = startTrip;
   const keepGoing = useCallback(() => { stopListening(); stopSpeaking(); setPhase('idle'); setEnding(null); }, []);
   const endTrip = () => { stopListening(); stopSpeaking(); setPhase('idle'); trip.end(); simFrom = null; setEnding(null); setNotice(''); setNow(nowMinutes()); };
+  // Back to the time now: from "Try 8:30 am", or from a link with a fixed time.
+  const useRealTime = () => { demoTime = null; setDemo(null); setNow(nowMinutes()); startOver(); };
+  // "Done" after arriving: back to the first screen, ready for a new question. The rider is now at the
+  // place they went to, so that is the new "From" (for this visit only), not where the trip began.
+  const finishTrip = () => {
+    const place = trip.ref.current?.to.ref ?? null;
+    endTrip(); startOver();
+    dialog.current = initialState(place);
+    setPrefs(p => ({ ...p, origin: place, originFromTalk: true }));
+    window.scrollTo(0, 0);
+  };
   // What the rider says during a trip. Anything about a new place asks before ending this one.
   function tripTalk(text) {
     const j = trip.ref.current, words = norm(hasTamil(text) ? fromTamil(text) : text), kind = step(j).type;
@@ -435,6 +448,17 @@ function Main({ net }) {
           </button>
         </header>
 
+        {SIM > 0 ? (
+          <div className="banner" role="status">
+            <p>{nav.practice(SIM)}{demo ? ` ${nav.notNow(demo)}` : ''}</p>
+            <button className="link" onClick={() => { trip.end(); window.location.assign(window.location.pathname); }}>{nav.practiceEnd}</button>
+          </div>
+        ) : demo && (
+          <div className="banner" role="status">
+            <p>{nav.notNow(demo)}</p>
+            {!trip.j && <button className="link" onClick={useRealTime}>{nav.useNow}</button>}
+          </div>
+        )}
         {!trip.j && !demo && offHours() && (
           <div className="banner" role="status">
             <p>{t.fewBuses}</p>
@@ -453,7 +477,7 @@ function Main({ net }) {
         <div className="stage">
           {trip.j && (
             <JourneyView net={net} j={trip.j} now={now} gps={trip.gps} lang={lang} pn={pn} notice={notice}
-              onAct={trip.act} onReplan={trip.findWay} onEnd={endTrip} onReplay={() => tellTrip({ type: 'status', tapped: true }, trip.j)}
+              onAct={trip.act} onReplan={trip.findWay} onEnd={finishTrip} onReplay={() => tellTrip({ type: 'status', tapped: true }, trip.j)}
               nextTrip={view.understood?.then?.length > 0 && { text: t.nextStop(pn(view.understood.to), pn(view.understood.then[0])), on: () => { endTrip(); handle('next stop', 1, 'action'); } }} />
           )}
           {/* With no voice to hear, a screen reader still gets each alert once. */}
@@ -602,7 +626,7 @@ function Main({ net }) {
                 : <Icon name="mic" />}
             </button>
             {trip.j ? (
-              <button className="dock-side" onClick={() => (step(trip.j).type === 'done' ? endTrip() : setEnding({}))}><Icon name="close" />{nav.end}</button>
+              <button className="dock-side" onClick={() => (step(trip.j).type === 'done' ? finishTrip() : setEnding({}))}><Icon name="close" />{nav.end}</button>
             ) : (
               <button className="dock-side" onClick={startOver} disabled={!hasAnswer}>
                 <Icon name="restart" />

@@ -29,7 +29,7 @@ let failed = 0;
 async function test(name, fn, { query = FIXED, width = 390, height = 844, init = FAKE_MIC, prefs, clock } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height } });
   const page = await ctx.newPage();
-  if (clock) await page.clock.install({ time: new Date('2026-12-23T03:00:00Z') });
+  if (clock) await page.clock.install({ time: new Date(clock === true ? '2026-12-23T03:00:00Z' : clock) });
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   if (init) await page.addInitScript(init);
@@ -124,6 +124,9 @@ await test('guide: location refused, the whole trip works by tapping, and Back u
   for (let i = 0; i < 8 && await a.page.locator('.nav-gps').count(); i++) await main(a);
   assert.match(await a.page.innerText('.nav-title'), /arrived/); await main(a);
   assert.equal(await a.page.locator('.nav').count(), 0);
+  // Done goes to the first screen, starting from the place just reached.
+  assert.equal(await a.page.locator('.home h1').count(), 1); assert.equal(await a.page.locator('.board').count(), 0);
+  assert.match(await a.page.innerText('.origin-pill'), /T\. Nagar/);
 });
 await test('guide: GPS alone takes a pretend rider from door to stop, and says when to get down', async a => {
   await a.type('next bus to T Nagar'); await a.page.click('.start-trip');
@@ -141,6 +144,17 @@ await test('guide: questions during the trip are answered; a new place asks befo
   assert.equal(await a.page.locator('.nav').count(), 1);
   await a.say('next bus to Guindy', 'yes'); assert.match(await a.trip(), /Guindy/);
 });
+await test('practice link says it is practice and uses the time now unless a time is set', async a => {
+  assert.match(await a.page.innerText('.banner'), /Practice trip\. It moves by itself, 20 times faster/);
+  assert.doesNotMatch(await a.page.innerText('.banner'), /not the time now/);
+  await a.type('next bus to T Nagar'); assert.match(await a.page.innerText('.board-when'), /Scheduled 2:\d\d/);
+  await a.page.click('.banner button'); await a.page.waitForSelector('.home'); assert.equal(await a.page.locator('.banner').count(), 0);
+}, { query: 'near=adyar&sim=20', clock: '2026-12-23T08:30:00Z' }); // 2 pm in Chennai
+await test('a fixed time is labelled, and "Use time now" goes back to the real clock', async a => {
+  assert.match(await a.page.innerText('.banner'), /Showing 8:30 am times, not the time now/);
+  await a.page.click('text=Use time now'); await a.type('next bus to T Nagar');
+  assert.match(await a.page.innerText('.board-when'), /Scheduled 2:\d\d/);
+}, { clock: '2026-12-23T08:30:00Z' });
 await test('guide: a reload in the middle offers to continue the trip', async a => {
   await a.type('next bus to T Nagar'); await a.page.click('.start-trip'); await main(a); await main(a);
   await a.page.reload(); await a.page.click('text=Continue >> nth=-1'); assert.match(await kicker(a), /On the way/);
