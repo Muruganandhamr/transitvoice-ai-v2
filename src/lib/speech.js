@@ -51,7 +51,7 @@ export function listen({ onPartial, onResult, onSilence, onError, silenceMs = 60
   };
   rec.onend = () => finish(onSilence)();
   silenceTimer = setTimeout(() => { if (!heardSomething) { finish(onSilence)(); stopListening(); } }, silenceMs);
-  rec.start();
+  try { rec.start(); } catch { finish(onError)('start-failed'); }
 }
 
 const voiceFor = lang => synth?.getVoices().find(v => v.lang.replace('_', '-') === lang);
@@ -59,8 +59,12 @@ export const hasVoice = lang => Boolean(voiceFor(lang));
 // Chrome loads voices late; call once on start-up.
 export const warmVoices = cb => { if (!synth) return; synth.getVoices(); synth.onvoiceschanged = () => cb?.(); };
 
+// Only the newest reply may report that it ended. Without this, interrupting a question ("Where are
+// you now?") made the cancelled voice open the mic a second time.
+let speaking = 0;
 export function speak(text, { lang = 'en-IN', rate = 0.95, onEnd } = {}) {
   if (!synth) return onEnd?.();
+  const id = ++speaking;
   synth.cancel();
   if (!text) return onEnd?.();
   const u = new SpeechSynthesisUtterance(text);
@@ -69,15 +73,17 @@ export function speak(text, { lang = 'en-IN', rate = 0.95, onEnd } = {}) {
   const v = voiceFor(lang);
   if (v) u.voice = v;
   let ended = false;
-  const end = () => { if (!ended) { ended = true; onEnd?.(); } };
+  const end = () => { if (!ended && id === speaking) { ended = true; onEnd?.(); } };
   u.onend = end;
   u.onerror = end;
-  // Safety net: some Android builds never fire onend.
-  setTimeout(end, 1500 + text.length * 90 / rate);
+  // Safety net: some Android builds never fire onend. Still talking (a slow Tamil voice)? Wait.
+  const check = () => { if (ended || id !== speaking) return; if (synth.speaking && ++waits < 10) setTimeout(check, 1500); else end(); };
+  let waits = 0;
+  setTimeout(check, 1500 + text.length * 90 / rate);
   synth.speak(u);
 }
 
-export const stopSpeaking = () => synth?.cancel();
+export const stopSpeaking = () => { speaking++; synth?.cancel(); };
 
 // Earcons: a rising tone = "I'm listening", a falling tone = "got it".
 let ctx = null;

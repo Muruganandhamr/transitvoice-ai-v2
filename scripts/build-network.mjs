@@ -6,8 +6,9 @@
 // The output is small enough for the browser (no server needed) because every GTFS route
 // pattern (same stops, same timing between stops) is stored once, with only its start times.
 // Data: ChennaiGTFS by Ungal Soththu (github.com/ungalsoththu/ChennaiGTFS), ODbL/PDDL.
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { checkNetwork, dropMisplacedStops } from './check-network.mjs';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -257,7 +258,7 @@ for (const g of groups) {
   if (g.mode === 'train') g.full = g.full.replace(/\s+Jn\.?$/i, '').replace(/\s+Suburban$/i, '');
   for (const [re, to] of TYPO) g.full = g.full.replace(re, to);
   g.full = g.full.replace(/\bKk Nagar\b/, 'K.K. Nagar').replace(/'S\b/g, "'s");
-  g.name = shortName(g.full);
+  g.name = shortName(g.full).replace(/^D\.L\.F\.$/, 'DLF'); // spoken "D L F", and no double full stop at the end of a sentence
 }
 groups.sort((a, b) => a.name.localeCompare(b.name) || a.lat - b.lat);
 const ids = new Map();
@@ -292,6 +293,8 @@ const routeIdx = new Map();
 const serviceList = [];
 const serviceIdx = new Map();
 const patterns = new Map();
+let droppedCalls = 0;
+const spot = g => ({ lat: g.lat, lng: g.lng });
 for (const [tripId, list] of tripStops) {
   const t = trips.get(tripId);
   const r = routesRaw.get(t.route_id);
@@ -303,8 +306,15 @@ for (const [tripId, list] of tripStops) {
     if (list[k][2] + add < list[k - 1][2] - 600) add += 1440;
     list[k][2] += add;
   }
-  const gs = list.map(x => groupOfStop.get(x[1])?.i);
-  if (gs.some(x => x == null)) continue;
+  if (list.some(x => !groupOfStop.has(x[1]))) continue;
+  // The feed gives some Anna Nagar routes a stop that is really 10 km away, near Island Grounds.
+  // No bus covers that in 3 minutes, so the call is left out and the rest of the trip is kept.
+  if (modeOf(r) === 'bus') {
+    const kept = dropMisplacedStops(list.map(x => ({ x, t: x[2], ...spot(groupOfStop.get(x[1])) })));
+    if (kept.length < list.length) { droppedCalls += list.length - kept.length; list.splice(0, list.length, ...kept.map(k => k.x)); }
+  }
+  if (new Set(list.map(x => groupOfStop.get(x[1]))).size < 2) continue; // one-stop trips go nowhere
+  const gs = list.map(x => groupOfStop.get(x[1]).i);
   const start = list[0][2];
   const offs = list.map(x => Math.round(x[2] - start));
   const plats = list.map(x => stopsRaw.get(x[1])?.platform_code || '');
@@ -385,8 +395,11 @@ for (const pl of placesSrc) {
   let core = hits.filter(h => km(h, c) < 3);
   if (!core.length) { warnings.push(`Stops for "${pl.name}" are far apart; using the first one`); core = [hits[0]]; }
   c = { lat: core.reduce((s, h) => s + h.lat, 0) / core.length, lng: core.reduce((s, h) => s + h.lng, 0) / core.length };
+  // Sharing the name isn't enough for a bus stop: Adyar Gate is 2.4 km from Adyar, so nobody "in
+  // Adyar" should be sent there. Stations keep their name (Velachery station is 1.8 km out).
+  const near = g => km(g, c) <= (g.mode === 'bus' ? 1.8 : 2.5);
   // A corridor (OMR, ECR) is every stop along it, not a circle around its middle.
-  const members = pl.corridor ? hits.map(g => g.i) : groups.filter(g => km(g, c) <= pl.radius || core.includes(g)).map(g => g.i);
+  const members = pl.corridor ? hits.map(g => g.i) : groups.filter(g => km(g, c) <= pl.radius || (core.includes(g) && near(g))).map(g => g.i);
   places.push({
     id: slug(pl.name), name: pl.name, ta: pl.ta, kind: pl.kind, aliases: pl.aliases,
     lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5), stops: members
@@ -401,6 +414,8 @@ const network = {
     sourceUrl: 'https://github.com/ungalsoththu/ChennaiGTFS',
     license: 'ODbL / PDDL',
     built: new Date().toISOString().slice(0, 10),
+    // When the timetable feed itself was last changed (the date on its files), shown to riders.
+    feedDate: statSync(join(FEED, 'stop_times.txt')).mtime.toISOString().slice(0, 10),
     live: false
   },
   services: serviceList,
@@ -415,6 +430,10 @@ const network = {
   fares,
   places
 };
+// Refuse to ship a timetable with impossible trips in it.
+const problems = checkNetwork(network);
+if (problems.length) { console.error(`Not written: ${problems.length} problems.\n  ` + problems.slice(0, 20).join('\n  ')); process.exit(1); }
+if (droppedCalls) warnings.push(`Left out ${droppedCalls} calls at stops placed kilometres off the route`);
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(network));
 const size = (readFileSync(OUT).length / 1e6).toFixed(2);

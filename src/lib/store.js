@@ -10,8 +10,9 @@ function write(obj) {
 }
 
 // voice: the language the mic listens for ('en' = English with Tamil words, 'ta' = Tamil).
+// muted: answers stay on screen and are not read out (tapping "hear again" still speaks).
 // recentsOpen: whether the Recent trips list on the home screen is expanded (remembered).
-export const DEFAULT_PREFS = { textSize: 'large', rate: 'normal', voice: 'en', origin: null, recentsOpen: true };
+export const DEFAULT_PREFS = { textSize: 'large', rate: 'normal', voice: 'en', origin: null, recentsOpen: true, muted: false };
 
 export const loadPrefs = () => ({ ...DEFAULT_PREFS, ...(read().prefs || {}) });
 export const savePrefs = prefs => write({ ...read(), prefs });

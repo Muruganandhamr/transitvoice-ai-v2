@@ -1,8 +1,8 @@
 # TransitVoice AI
 
-The voice layer for Chennai's buses, trains and metro, across the whole city.
+A voice-first helper for Chennai's buses, trains and metro, across the whole city.
 Say **"When is the next bus to T. Nagar?"** and hear **"Bus 19 to T. Nagar leaves Madhya Kailash in 2 minutes."**
-No menus, no typing, no timetable to read. Tickets hand off to the city's **Chennai One** app.
+No menus, no typing, no timetable to read.
 
 Built for the Scaler x Wispr **India Runs on Voice** hackathon. Theme: **Everyday access for all.**
 
@@ -20,13 +20,40 @@ Without Docker:
 ```bash
 npm install
 npm run dev      # http://localhost:3000
-npm test         # 52 tests on the real Chennai network
+npm test         # 81 tests on the real Chennai network
 npm run eval     # 65 off-script questions; prints how many it answers
 npm run eval:ta  # 35 questions in Tamil script
 ```
 
 Demo link with a fixed morning time, a set stop, fast reminders and the AI panel:
 `http://localhost:3000/?time=08:30&day=wed&near=adyar-depot&demo=1&present=1`
+
+## What's new in v2.9: reliability pass
+
+- **Two stops in one question:** "Koyambedu first, then DLF". Each stop keeps its own mode and time; "next stop" moves on.
+- **Follow-up questions:** "I missed it", "any other way?", "what about the metro?", "tomorrow morning?", "from Tambaram", "go back", "how long?", "why this bus?", "is it live?", "say again". Works in Tanglish and Tamil script too.
+- **Scheduled time on every answer** ("Scheduled 8:32 · arrives 8:55 am"), and "Likely left" with the next ride once that time has passed.
+- **Timetable checks** (`npm run data:check`). The build refuses to write impossible data. It now leaves out 503 calls at a stop the feed places 10 km off the route, and areas no longer include bus stops more than 1.8 km away.
+- **Read answers aloud** can be turned off. A mic problem gives a Try again button.
+
+### Where the times come from
+
+| Data | Source | Updated |
+|---|---|---|
+| Buses, suburban trains | [ChennaiGTFS](https://github.com/ungalsoththu/ChennaiGTFS), a community feed | Feed files dated 4 Oct 2026 |
+| Metro | CMRL first and last train timings | From 24 Nov 2026 |
+
+To refresh: `npm run data:fetch && npm run data:build && npm test`. The app warns riders when the feed is six months old.
+
+### Known limits
+
+- Times are scheduled, not live. The bus feed is community-made and has not been checked route by route against MTC.
+- Speech-to-text is the browser's own. It needs internet, sends audio to the browser maker, and works best in Chrome and Edge. Typing works everywhere, and offline once the page has loaded.
+- Public holidays use the normal weekday timetable.
+
+### Browser tests
+
+`npm run build && npm run preview`, then in another terminal `cd e2e && npm install && npm test`. It drives the real screens with a scripted mic and runs an accessibility scan at four screen sizes, in both languages and text sizes.
 
 ## What's new in v2.6: Tamil voice and the November 2026 metro
 
@@ -69,7 +96,6 @@ See `docs/DESIGN_DECISIONS.md` (v2.0 section) for the reasoning.
 - Tamil captions on every answer, and spoken Tamil when the device has a Tamil voice
 - Settings for text size and speaking speed; Atkinson Hyperlegible type
 - "How it understood you" panel (press **P**) showing heard, understood and decided
-- "Buy ticket in Chennai One" handoff
 
 See `docs/DESIGN_DECISIONS.md` for the reasoning and `docs/FINALE_DEMO.md` for the live demo script.
 
@@ -165,7 +191,7 @@ The UI is minimalist Material 3: generated light and dark colour tokens (`npm ru
   (Yellow Line, Wimco Nagar Depot, Theradi) have no fare yet.
 - Tamil speech uses the browser's Tamil recogniser (best in Chrome). It has been checked on typed Tamil
   sentences; accuracy with real voices, accents and street noise still needs testing with people.
-- Live positions need access to Chennai One / CUMTA's live feed, which has no public API.
+- No live positions: MTC and CMRL have no public live feed the app can use. It says "Timetable, not live" on every answer.
 - Speech recognition uses the browser's built-in engine. It works best in Chrome/Edge and its
   accuracy on Tamil-English mixes varies. `speech.js` is the only file to change to use another provider.
 

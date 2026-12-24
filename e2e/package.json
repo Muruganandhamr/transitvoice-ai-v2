@@ -1,0 +1,7 @@
+{
+  "name": "transitvoice-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node run.mjs" },
+  "dependencies": { "axe-core": "^4.10.0", "playwright-core": "^1.48.0" }
+}

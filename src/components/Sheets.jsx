@@ -9,7 +9,14 @@ export function Sheet({ title, onClose, children, t = strings('en') }) {
   useEffect(() => {
     const prev = document.activeElement;
     ref.current?.querySelector('button, input')?.focus();
-    const onKey = e => e.key === 'Escape' && onClose();
+    const onKey = e => {
+      if (e.key === 'Escape') return onClose();
+      if (e.key !== 'Tab') return;
+      // Keep Tab inside the open sheet; the page behind it is covered.
+      const f = [...ref.current.querySelectorAll('button:not(:disabled), input, a[href]')];
+      const at = f.indexOf(document.activeElement);
+      if (e.shiftKey ? at <= 0 : at === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0]?.focus(); }
+    };
     window.addEventListener('keydown', onKey);
     return () => { window.removeEventListener('keydown', onKey); prev?.focus?.(); };
   }, [onClose]);
@@ -55,10 +62,13 @@ export function SettingsSheet({ t, prefs, setPrefs, setVoice, tamilVoice, presen
         : 'தமிழ் குரல் இல்லை. கைபேசி அமைப்புகள் › Text-to-speech இல் தமிழைச் சேர்க்கவும்.'}</p>}
       <Segmented label={t.textSize} value={prefs.textSize} onChange={v => set('textSize', v)}
         options={[['large', t.large], ['xl', t.xl]]} />
+      <Segmented label={t.readAloud} value={prefs.muted ? 'off' : 'on'} onChange={v => set('muted', v === 'off')}
+        options={[['on', t.on], ['off', t.off]]} />
       <Segmented label={t.speed} value={prefs.rate} onChange={v => set('rate', v)}
         options={[['normal', t.normal], ['slow', t.slow]]} />
       <Segmented label={t.showHow} value={presenter ? 'on' : 'off'} onChange={v => setPresenter(v === 'on')}
         options={[['off', t.off], ['on', t.on]]} />
+      {meta?.feedDate && <p className="hint credit"><b>{t.updated(new Date(meta.feedDate).toLocaleDateString(ta ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' }))}</b></p>}
       {meta && <p className="hint credit">{t.credit(meta.sourceUrl, meta.license, meta.built)}</p>}
     </Sheet>
   );
