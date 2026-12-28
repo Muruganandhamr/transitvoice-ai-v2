@@ -20,7 +20,7 @@ Without Docker:
 ```bash
 npm install
 npm run dev      # http://localhost:3000
-npm test         # 111 tests on the real Chennai network
+npm test         # 112 tests on the real Chennai network
 npm run eval     # 65 off-script questions; prints how many it answers
 npm run eval:ta  # 35 questions in Tamil script
 ```

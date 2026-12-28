@@ -1,5 +1,5 @@
 import React from 'react';
-import { clock, stopLabel } from '../lib/network.js';
+import { clock, rideOn, stopLabel } from '../lib/network.js';
 import { step, legNow, progress, walkInfo, ridesHere, reachAt, rideStops, tripClock } from '../lib/journey.js';
 import { navStrings, dist, vehicleName } from '../lib/navtext.js';
 import { ModeIcon3D } from './Icon.jsx';
@@ -19,7 +19,7 @@ export default function JourneyView({ net, j, now: clockNow, gps, lang, pn, onAc
   const veh = x => vehicleName(net, x, lang, pn);
   const button = l => (l.mode === 'bus' ? n.onBus(l.label) : l.mode === 'metro' ? n.onMetro : n.onTrain);
 
-  const t = strings(lang), id = x => ({ mode: x.mode, id: x.label, ...who(net, net.patterns[x.pi]) });
+  const t = strings(lang), id = x => ({ mode: x.mode, id: x.label, ...who(net, rideOn(net.patterns[x.pi], x.i, x.j)) });
   const riding = l && s.type !== 'walk' ? id(l) : null;
 
   let kicker, icon, title, number = null, unit = '', subs = [], primary = null, extra = null, more = [], alarm = false;
@@ -131,6 +131,7 @@ export default function JourneyView({ net, j, now: clockNow, gps, lang, pn, onAc
         <button type="button" className="board-replay" aria-label={lang === 'ta' ? 'மீண்டும் கேளுங்கள்' : 'Hear it again'} onClick={e => { e.stopPropagation(); onReplay(); }}><Icon name="volume" /></button>
         <p className="nav-kicker">{icon && <ModeIcon3D mode={icon} />}{kicker}</p>
         {riding && <p className="nav-veh"><Badge v={riding} t={t} /><Ends v={riding} t={t} pn={pn} /></p>}
+        {riding?.stay && <p className="board-sub dim">{t.stayOn}</p>}
         <h2 className="nav-title">{title}</h2>
         {number != null && <p className={`nav-number${String(number).length > 7 ? ' long' : ''}`}>{number}{unit && <small> {unit}</small>}</p>}
         {subs.map((x, i) => <p key={i} className={`board-sub${x?.dim ? ' dim' : ''}`}>{x?.dim ?? x}</p>)}

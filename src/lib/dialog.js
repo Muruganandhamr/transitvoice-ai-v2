@@ -4,7 +4,7 @@
 // ctx = { net, index, nowMin, weekday }: the loaded network, its place index, the time now
 // (minutes since midnight) and the day (0 = Monday).
 import { detectMode, detectWhen, parseUtterance, findPlaces, isYes, isNo, norm, parseStopsAway, slotValue, sim } from './parser.js';
-import { resolve, stopLabel, clock, DAY, directOptions, planTrip, lastDeparture, platformFor, stopsAwayTime, nearestArea, km, routeAt, routeExists, nearestOnRoute, withModeStops, metroFareNear, isEstimated, refName } from './network.js';
+import { resolve, rideOn, stopLabel, clock, DAY, directOptions, planTrip, lastDeparture, platformFor, stopsAwayTime, nearestArea, km, routeAt, routeExists, nearestOnRoute, withModeStops, metroFareNear, isEstimated, refName } from './network.js';
 import { R, POPULAR, option, lineId, who } from './reply.js';
 import { hasTamil, fromTamil } from './tamil.js';
 import { answerInfo, cannotAnswer } from './info.js';
@@ -186,7 +186,7 @@ function followUp(t, p, state, ctx) {
 function answerOf(state, reply, ctx) {
   const c = reply.card, now = state.slots.when ? state.slots.when.min : ctx.nowMin;
   if (!['next', 'plan'].includes(c?.kind) || !state.last) return null;
-  const p = ctx.net.patterns[state.last.pi];
+  const p = state.last.j == null ? ctx.net.patterns[state.last.pi] : rideOn(ctx.net.patterns[state.last.pi], state.last.i, state.last.j);
   const first = c.legs?.find(l => l.mode !== 'walk');
   return { key: `${p.mode}:${p.label}`, mode: p.mode, id: first ? first.id : c.id, to: c.to, from: first ? first.from : c.from, dep: now + c.wait,
     arr: c.kind === 'plan' ? now + c.total : c.ride != null ? now + c.wait + c.ride : null, others: c.options?.length || 0, changes: c.changes || 0, cheapest: c.pref === 'cheapest' };
@@ -314,7 +314,7 @@ function runQuery(state, ctx) {
     const p = net.patterns[state.last.pi];
     const startsHere = state.last.i < n;
     const at = startsHere ? state.last.dep - 2 : stopsAwayTime(p, state.last.i, state.last.dep, n);
-    return ok(state, R.reminder(net, { p }, n, at - now, startsHere));
+    return ok(state, R.reminder(net, { p: state.last.j == null ? p : rideOn(p, state.last.i, state.last.j) }, n, at - now, startsHere));
   }
   if (intent === 'route' && !destination) {
     if (!origin) return ask(state, 'origin', R.askOrigin());
@@ -349,7 +349,7 @@ function runQuery(state, ctx) {
   const T = Math.max(now + (when || A.kind === 'stop' ? 0 : CATCHABLE), after ?? 0);
 
   const remember = (o, reply, trip = o, ways = null) => (ways ? present(state, ctx, { main: o, ways, out: reply, now, when })
-    : ok({ ...state, last: o ? { pi: o.pi, i: o.i, dep: o.dep } : state.last, trip: tripOf(trip, when, ctx.nowMin) }, reply));
+    : ok({ ...state, last: o ? { pi: o.pi, i: o.i, j: o.j, dep: o.dep } : state.last, trip: tripOf(trip, when, ctx.nowMin) }, reply));
   const night = () => {
     const last = lastDeparture(net, A, B, weekday, { mode });
     let first = directOptions(net, A, B, T, weekday, { avoid, mode, horizon: 1440 }).sort((a, b) => a.dep - b.dep)[0];
@@ -506,7 +506,7 @@ function present(state, ctx, { main, ways, out, now, when }) {
     if (line.length < 200) out = { ...out, speech: line, ta: `${out.ta} குறைந்த கட்டணம்: ${cheap.legs.map(l => l.id).join(', ')}, சுமார் ₹${cheap.cost.min}.` };
   }
   const card = { ...out.card, options, asked: state.slots.intent === 'fare' ? 'fare' : null, tag: tag(all[0]), cost: all[0].cost, rides: rides(main), total: total(main) };
-  return ok({ ...state, last: { pi: first.pi, i: first.i, dep: first.dep }, trip: tripOf(main, when, ctx.nowMin), ways: { main, ways } }, { ...out, card });
+  return ok({ ...state, last: { pi: first.pi, i: first.i, j: first.j, dep: first.dep }, trip: tripOf(main, when, ctx.nowMin), ways: { main, ways } }, { ...out, card });
 }
 
 // The person tapped one of the other ways: make it the answer and keep the rest to compare.

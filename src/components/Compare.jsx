@@ -2,7 +2,7 @@ import React from 'react';
 import { fareText } from '../lib/fares.js';
 import { Badge, Ends } from './Vehicle.jsx';
 import { who } from '../lib/reply.js';
-import { clock, stopLabel } from '../lib/network.js';
+import { clock, rideOn, stopLabel } from '../lib/network.js';
 
 // The other ways to make this trip: when each arrives, how long it takes and what it costs.
 // Tap one to make it the answer.
@@ -42,7 +42,7 @@ export function OtherWays({ options, elapsed, onPick, t, pn }) {
 // and where it starts and ends, as on the station board.
 export function AllStops({ net, rides, t, pn }) {
   return rides.map((r, n) => {
-    const p = net.patterns[r.pi];
+    const p = rideOn(net.patterns[r.pi], r.i, r.j);
     const whole = r.dep == null;
     const at = k => (whole ? null : clock(r.dep - p.o[r.i] + p.o[k]));
     const v = { mode: p.mode, id: p.label, ...who(net, p) };

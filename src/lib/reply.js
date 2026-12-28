@@ -19,7 +19,7 @@ export function vehicle(net, p, dest = null) {
   const end = headsign(net, p).replace(/ station$/, '');
   const same = dest && (dest.includes(end) || end.includes(dest));
   if (p.mode === 'train') return same ? 'The train' : `The ${end} train`;
-  return p.label.includes('–') ? `The metro to ${headsign(net, p).replace(/ Metro$/, '')}` : `The ${p.label} Line metro`;
+  return `The ${p.label} Line metro`;
 }
 const vehicleLower = (net, p) => vehicle(net, p).replace(/^The /, 'the ');
 const shortVehicle = (net, p) => (p.mode === 'bus' ? `bus ${p.label}` : vehicleLower(net, p));
@@ -28,7 +28,7 @@ const taPlace = place => place.ta || place.name;
 // ("CGL", "TBM") means nothing to riders, who read where it is going, so show that instead.
 // What is written on the vehicle and where its route starts and ends, for the badges on screen.
 const bare = s => s.replace(/ (Metro|station)$/, '');
-export const who = (net, p) => ({ num: p.num || null, start: bare(stopLabel(net, p.s[0])), end: bare(headsign(net, p)) });
+export const who = (net, p) => ({ num: p.num || null, stay: Boolean(p.crosses), start: bare(stopLabel(net, p.s[0])), end: bare(headsign(net, p)) });
 export const lineId = (net, p) => (p.mode === 'train' ? headsign(net, p).replace(/ station$/, '') : p.label);
 
 export const POPULAR = ['T. Nagar', 'Guindy', 'Tambaram', 'Koyambedu', 'Chennai Central', 'Velachery', 'Anna Nagar', 'Adyar'];

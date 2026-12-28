@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { loadNetwork, km } from '../src/lib/network.js';
+import { loadNetwork, directOptions, km } from '../src/lib/network.js';
 import { buildPlaceIndex, parseUtterance, norm } from '../src/lib/parser.js';
 import { respond, initialState, chooseWay, bestHearing } from '../src/lib/dialog.js';
 import { ridesOf, longestWait, otherWays } from '../src/lib/ways.js';
@@ -128,4 +128,30 @@ test('answers stay quick with the other ways worked out', () => {
   for (const a of ['p:adyar', 'p:avadi', 'p:tambaram', 'p:t-nagar']) for (const b of ['Broadway', 'Porur', 'Egmore', 'Sholinganallur']) { ask(a, `how do I go to ${b}`); n++; }
   assert.ok((performance.now() - t0) / n < 400);
   assert.ok(typeof otherWays === 'function' && typeof ridesOf === 'function');
+});
+
+test('every metro pair names one real line: Blue, Green or Yellow, never "Green–Blue"', () => {
+  const metro = net.stops.filter(s => s.mode === 'metro');
+  const lines = { Blue: new Set(), Green: new Set(), Yellow: new Set() };
+  for (const p of net.patterns) if (p.mode === 'metro' && p.alandur == null) for (const g of p.s) lines[p.label].add(g);
+  const alandur = metro.find(s => /alandur/i.test(s.name)).i;
+  let pairs = 0;
+  for (const a of metro) for (const b of metro) {
+    if (a === b) continue;
+    for (const o of directOptions(net, { stops: [{ g: a.i, walk: 0 }] }, { stops: [{ g: b.i, walk: 0 }] }, 600, 1, { mode: 'metro' })) {
+      pairs++;
+      const both = lines[o.p.label].has(a.i) && lines[o.p.label].has(b.i);
+      // The only rides that touch two lines are the direct Green Line trains between Koyambedu side and the Airport.
+      assert.ok(both || (o.p.label === 'Green' && o.p.crosses && [a.i, b.i].some(g => lines.Green.has(g)) && [a.i, b.i].some(g => lines.Blue.has(g))), `${a.name} > ${b.name}: ${o.p.label}`);
+      if (both) assert.ok(!o.p.crosses || a.i === alandur, `${a.name} > ${b.name}`);
+    }
+  }
+  assert.ok(pairs > 800, String(pairs));
+  const line = (from, q) => ask(from, q).reply.card;
+  assert.deepEqual([line('s:ekkattuthangal-metro', 'metro to Airport').id, line('s:ekkattuthangal-metro', 'metro to Airport').stay], ['Green', true]);
+  assert.match(ask('s:ekkattuthangal-metro', 'metro to Airport').reply.speech, /^The Green Line metro to Airport Metro/);
+  assert.equal(line('s:guindy-metro', 'metro to Airport').id, 'Blue');
+  assert.equal(line('s:alandur-metro', 'metro to Airport').id, 'Blue');
+  assert.equal(line('s:guindy-metro', 'metro to Airport').stay, false);
+  assert.equal(line('p:adyar', 'show all stations on the green line').count, 17);
 });

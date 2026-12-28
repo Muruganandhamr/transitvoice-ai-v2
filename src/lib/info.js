@@ -40,7 +40,9 @@ export function serviceHours(net, mode, day) {
 }
 
 function lineReply(net, mode, label, state, ctx) {
-  const all = net.patterns.map((p, pi) => ({ p, pi })).filter(x => x.p.mode === mode && x.p.label === label);
+  let all = net.patterns.map((p, pi) => ({ p, pi })).filter(x => x.p.mode === mode && x.p.label === label);
+  // "All stations on the Green Line" means the line itself, not the train that carries on to the Airport.
+  if (all.some(x => x.p.alandur == null)) all = all.filter(x => x.p.alandur == null);
   if (!all.length) return null;
   const here = typeof state.slots.origin === 'string' ? ctx.resolve(net, state.slots.origin) : null;
   const trips = p => p.t.filter((_, k) => runsOn(net, p, k, ctx.weekday)).length;

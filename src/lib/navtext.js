@@ -1,7 +1,7 @@
 // Words for the trip guide, on screen and spoken, in English and Tamil.
 // Two rules. (1) Never tell anyone to get down while it is moving: "when it stops".
 // (2) When the count comes from the timetable and not GPS, say so and ask them to check the stop name.
-import { clock, headsign, stopLabel } from './network.js';
+import { rideOn, clock, headsign, stopLabel } from './network.js';
 import { vehicle } from './reply.js';
 import { step, legNow, progress, walkInfo, ridesHere, tripClock } from './journey.js';
 
@@ -53,7 +53,7 @@ export const navStrings = lang => (lang === 'ta' ? ta : en);
 
 const LINE_TA = { Blue: 'நீல', Green: 'பச்சை', Yellow: 'மஞ்சள்' };
 export function vehicleName(net, l, lang, pn = x => x) {
-  const p = net.patterns[l.pi];
+  const p = l.j == null ? net.patterns[l.pi] : rideOn(net.patterns[l.pi], l.i, l.j);
   if (lang !== 'ta') return vehicle(net, p);
   const end = pn(headsign(net, p).replace(/ station$/, ''));
   return p.mode === 'bus' ? `${p.label} பேருந்து` : p.mode === 'train' ? `${end} ரயில்` : `${LINE_TA[p.label] ? `${LINE_TA[p.label]} வழித்தட` : end} மெட்ரோ`;
