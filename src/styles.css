@@ -1,4 +1,4 @@
-/* TransitVoice AI · Material 3, minimalist.
+/* TransitVoice · Material 3, minimalist.
    One calm surface, one card for the answer, one big action (the mic). Colour comes from the
    generated M3 tokens in theme.css (seed: Chennai Metro blue), light and dark.
    Mode is shown by a 3D icon plus a word, never by colour alone.
@@ -36,17 +36,17 @@ h1, h2, h3, p { margin: 0; }
 
 /* State layers (M3): hover 8%, pressed 12% of the content colour */
 .state { position: relative; overflow: hidden; }
-.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .other {
+.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .heard, .other {
   position: relative; overflow: hidden; transition: background-color .15s ease;
 }
-:is(.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .other, .mic)::after {
+:is(.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .heard, .other, .mic)::after {
   content: ''; position: absolute; inset: 0; background: currentColor; opacity: 0; transition: opacity .15s ease; pointer-events: none; border-radius: inherit;
 }
 /* Hover only on devices that really hover: on phones a tapped button would otherwise stay shaded. */
 @media (hover: hover) {
-  :is(.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .other, .mic):hover::after { opacity: .08; }
+  :is(.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .heard, .other, .mic):hover::after { opacity: .08; }
 }
-:is(.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .other, .mic):active::after { opacity: .12; }
+:is(.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .heard, .other, .mic):active::after { opacity: .12; }
 
 /* Layout */
 .shell { min-height: 100vh; display: flex; justify-content: center; }
@@ -58,19 +58,23 @@ h1, h2, h3, p { margin: 0; }
 /* Top app bar: the starting point (assist chip) and settings (icon button) */
 .top { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 12px 0 8px; }
 .origin-pill {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; max-width: calc(100% - 132px); padding: 0 10px 0 8px;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; width: 100%; margin-bottom: 8px; padding: 0 10px 0 8px;
   border: 1px solid var(--md-sys-color-outline); background: transparent; border-radius: var(--shape-s);
   font-size: var(--label-l); font-weight: 700; color: var(--c);
 }
 .origin-pill b { font-weight: 700; }
 .origin-pill .clip { font-weight: 400; }
 .origin-pill .icon { color: var(--md-sys-color-primary); }
-.origin-pill .chev { color: var(--c2); }
+.origin-pill .chev { color: var(--c2); margin-left: auto; }
 .dot { display: none; }
-/* தமிழ்: one tap switches the mic to Tamil. Filled = on. Always visible, 48 px tall. */
-.lang-toggle { flex: none; margin-left: auto; min-height: 48px; padding: 0 14px; border: 1px solid var(--md-sys-color-outline); border-radius: var(--shape-full);
-  background: transparent; color: var(--c2); font-size: var(--label-l); font-weight: 700; }
-.lang-toggle[aria-pressed="true"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); border-color: transparent; }
+/* Language: both choices always visible, the one in use filled in */
+.brand { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 19px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; }
+.brand img { flex: none; width: 32px; height: 32px; }
+/* Very small phones: the mark alone; the name stays for screen readers */
+@media (max-width: 349px) { .brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
+.lang { flex: none; display: flex; padding: 3px; border-radius: var(--shape-full); background: var(--md-sys-color-surface-container-highest); }
+.lang button { min-height: 44px; min-width: 46px; padding: 0 11px; border: 0; border-radius: var(--shape-full); background: transparent; color: var(--c2); font-size: 16px; font-weight: 700; }
+.lang button.on { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
 .icon-btn { width: 48px; height: 48px; display: grid; place-items: center; border: 0; background: transparent; border-radius: var(--shape-full); color: var(--c2); }
 .icon-btn .icon { width: 24px; height: 24px; }
 
@@ -136,7 +140,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .board:focus { outline: none; }
 .board:focus-visible { outline: 3px solid var(--md-sys-color-primary); outline-offset: 2px; }
-.board-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 40px; }
+.board-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; padding-right: 52px; }
 .board-dest { font-size: var(--title-m); font-weight: 700; text-align: right; }
 .board-kicker { min-width: 0; font-size: var(--label-l); color: var(--c2); font-weight: 700; }
 .board-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 6px; }
@@ -164,17 +168,20 @@ h1, h2, h3, p { margin: 0; }
 .board-headline { font-size: var(--title-l); font-weight: 700; }
 /* Notes ("Usually cheapest", "Estimated Sunday times"): assist-chip style, above the content */
 .board-note {
-  display: inline-block; margin-bottom: 12px; padding: 4px 12px; border-radius: var(--shape-s);
+  display: inline-block; max-width: calc(100% - 52px); margin-bottom: 12px; padding: 4px 12px; border-radius: var(--shape-s);
   background: var(--md-sys-color-tertiary-container); color: var(--md-sys-color-on-tertiary-container);
   font-size: var(--label-m); font-weight: 700; line-height: 1.4;
 }
 .board-sched { margin-top: 14px; font-size: var(--label-m); color: var(--c2); display: flex; align-items: center; gap: 6px; }
 .board-sched::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--md-sys-color-outline); }
-.board-replay {
-  position: absolute; right: 8px; top: 8px; width: 48px; height: 48px; padding: 0; border: 0; border-radius: var(--shape-full);
-  background: transparent; color: var(--c2); display: grid; place-items: center;
-}
-.board-replay .icon { width: 24px; height: 24px; }
+/* Audio on / off for this card, top right; "Hear again" at the bottom while it is on */
+.audio { position: absolute; right: 10px; top: 10px; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 1px solid transparent;
+  border-radius: var(--shape-full); background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+.audio.off { background: var(--md-sys-color-surface); color: var(--c2); border-color: var(--md-sys-color-outline); }
+.audio .icon { width: 24px; height: 24px; }
+.hear { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; margin-top: 6px; padding: 0 14px 0 0; border: 0; background: transparent; color: var(--md-sys-color-primary); font-size: var(--label-l); font-weight: 700; }
+.hear .icon { width: 20px; height: 20px; }
+.nav-alarm .hear { color: inherit; }
 
 /* Mode: 3D icon + word */
 .mode { display: inline-flex; align-items: center; gap: 8px; font-size: var(--label-l); font-weight: 700; color: var(--c); }
@@ -400,8 +407,8 @@ html:lang(ta) .board-min small { font-size: .32em; }
   .meter span { display: block; height: 100%; background: var(--md-sys-color-primary); border-radius: 4px; }
   .meter.low span { background: var(--md-sys-color-error); }
   .meter i { position: absolute; top: -4px; width: 2px; height: 16px; background: var(--c); }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; }
-  dt { color: var(--c2); } dd { margin: 0; font-weight: 700; }
+  .presenter dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; }
+  .presenter dt { color: var(--c2); } .presenter dd { margin: 0; font-weight: 700; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -481,8 +488,8 @@ html:lang(ta) .board-min small { font-size: .32em; }
   .meter span { display: block; height: 100%; background: var(--md-sys-color-primary); border-radius: 4px; }
   .meter.low span { background: var(--md-sys-color-error); }
   .meter i { position: absolute; top: -4px; width: 2px; height: 16px; background: var(--c); }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; }
-  dt { color: var(--c2); } dd { margin: 0; font-weight: 700; }
+  .presenter dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; }
+  .presenter dt { color: var(--c2); } .presenter dd { margin: 0; font-weight: 700; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -513,14 +520,14 @@ html:lang(ta) .board-min small { font-size: .32em; }
 .nav-marks .icon { width: 22px; height: 22px; }
 .nav-marks i { flex: 1; min-width: 4px; height: 3px; border-radius: 2px; background: var(--line); }
 .nav-marks i.past { background: var(--md-sys-color-primary); }
-.nav-kicker { display: flex; align-items: center; gap: 8px; padding-right: 40px; font-size: var(--label-l); font-weight: 700; color: var(--c2); }
+.nav-kicker { display: flex; align-items: center; gap: 8px; min-height: 36px; padding-right: 52px; font-size: var(--label-l); font-weight: 700; color: var(--c2); }
 .nav-title { margin-top: 10px; font-size: var(--headline-s); line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
 .nav-number { margin: 10px 0 4px; font-size: var(--display-l); line-height: 1; font-weight: 700; letter-spacing: -.02em; color: var(--md-sys-color-primary); }
 .nav-number small { font-size: .34em; font-weight: 400; letter-spacing: 0; color: var(--c2); }
 .nav-number.long { font-size: var(--display-m); }
 /* Get down now / wrong way: the whole card changes, not only the words */
 .nav-alarm { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
-.nav-alarm :is(.nav-kicker, .board-sub, .board-replay) { color: inherit; }
+.nav-alarm :is(.nav-kicker, .board-sub) { color: inherit; }
 .nav-main { min-height: 64px; margin: 0; font-size: var(--title-m); }
 .nav > .btn, .nav-more .btn { width: 100%; }
 .nav-more { display: grid; gap: 8px; }

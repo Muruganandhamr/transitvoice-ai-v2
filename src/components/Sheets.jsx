@@ -50,20 +50,16 @@ function Segmented({ label, value, options, onChange }) {
   );
 }
 
-export function SettingsSheet({ t, prefs, setPrefs, setVoice, tamilVoice, presenter, setPresenter, meta, onClose }) {
+export function SettingsSheet({ t, prefs, setPrefs, tamilVoice, presenter, setPresenter, meta, onClose }) {
   const set = (k, v) => setPrefs(p => ({ ...p, [k]: v }));
   const ta = prefs.voice === 'ta';
   return (
     <Sheet title={t.settings} onClose={onClose} t={t}>
-      <Segmented label={t.iSpeak} value={ta ? 'ta' : 'en'} onChange={setVoice}
-        options={[['en', 'English'], ['ta', <span lang="ta">தமிழ்</span>]]} />
       {ta && !tamilVoice && <p className="hint">{tamilVoice
         ? null
         : 'தமிழ் குரல் இல்லை. கைபேசி அமைப்புகள் › Text-to-speech இல் தமிழைச் சேர்க்கவும்.'}</p>}
       <Segmented label={t.textSize} value={prefs.textSize} onChange={v => set('textSize', v)}
         options={[['large', t.large], ['xl', t.xl]]} />
-      <Segmented label={t.readAloud} value={prefs.muted ? 'off' : 'on'} onChange={v => set('muted', v === 'off')}
-        options={[['on', t.on], ['off', t.off]]} />
       <Segmented label={t.speed} value={prefs.rate} onChange={v => set('rate', v)}
         options={[['normal', t.normal], ['slow', t.slow]]} />
       <Segmented label={t.showHow} value={presenter ? 'on' : 'off'} onChange={v => setPresenter(v === 'on')}
