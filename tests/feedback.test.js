@@ -108,7 +108,7 @@ test('9. full route: every stop of a bus, a metro line and a train, with the tra
   assert.equal(plan.rides.length, plan.legs.filter(l => l.mode !== 'walk').length);
 });
 
-test('10. DLF at 11:45 pm: tomorrow\'s first ride, never a 292 minute trip', () => {
+test('10. DLF at 11:45 pm: tomorrow\'s first ride, never a 290 minute trip', () => {
   for (const from of ['p:adyar', 'p:tambaram', 'p:t-nagar', 'p:anna-nagar', 'p:velachery']) for (const [h, m] of [[23, 0], [23, 45], [0, 30]]) {
     const { card, speech } = ask(from, 'how do I go to DLF', ctx(h, m)).reply;
     assert.ok(card.kind === 'night' ? card.first : card.total < 150, `${from} ${h}:${m} ${speech}`);

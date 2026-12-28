@@ -41,7 +41,7 @@ Demo link with a fixed morning time, a set stop, fast reminders and the AI panel
   the data had no walking link between those two stations, so that change could never be found.
 - **Fares for buses and trains,** and for trips with changes. Bus fares are **estimates**: MTC charges by stage and stages are not in the
   open data, so the app counts one stage per 2 km against [MTC's fare table](https://mtcbus.tn.gov.in/Home/fares) and shows ordinary to deluxe.
-- **Late at night** a trip with a wait of over 45 minutes between rides is never offered ("292 minutes to DLF" was four hours at a bus
+- **Late at night** a trip with a wait of over 45 minutes between rides is never offered ("290 minutes to DLF" was four hours at a bus
   stop). It gives tomorrow's first ride instead.
 - **Questions that aren't routes:** first and last times by day, which stops a route serves, who travels free. For lifts, crowding, AC buses and
   passes it says it has no facts.
@@ -64,7 +64,7 @@ Tap **Start trip** under an answer, or say **"start"** / **"polaam"**. The app t
 stop, wait for the right bus, count the stops, get ready, get down, change, arrive.
 
 - **It follows your phone, not the bus.** GPS is matched to the route's stops. MTC shows live buses on its own website, but we
-  found no published feed for other apps, so the waiting time is still the timetable.
+  found no official feed for other apps, so the waiting time is still the timetable.
 - **No GPS?** Underground or with location off, it counts by the timetable and says so. It never says "your stop is here" from an estimate.
   Every step also has a button, so a whole trip works by tapping.
 - **Any bus that goes there.** At the stop it lists other bus numbers that also go to your stop. Tap the one you got on.
@@ -245,7 +245,7 @@ The UI is minimalist Material 3: generated light and dark colour tokens (`npm ru
   (Yellow Line, Wimco Nagar Depot, Theradi) have no fare yet.
 - Tamil speech uses the browser's Tamil recogniser (best in Chrome). It has been checked on typed Tamil
   sentences; accuracy with real voices, accents and street noise still needs testing with people.
-- No live positions: MTC and CMRL have no public live feed the app can use. It says "Timetable, not live" on every answer.
+- No live positions: MTC and CMRL publish no official live feed for other apps. An unofficial MTC feed exists (reclaim.city) but isn't connected or tested yet. It says "Timetable, not live" on every answer.
 - Speech recognition uses the browser's built-in engine. It works best in Chrome/Edge and its
   accuracy on Tamil-English mixes varies. `speech.js` is the only file to change to use another provider.
 

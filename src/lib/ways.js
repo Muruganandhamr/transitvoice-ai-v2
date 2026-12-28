@@ -7,7 +7,7 @@ const keyOf = w => ridesOf(w).map(l => `${l.p.mode}:${l.p.label}`).join('>');
 const kindOf = w => ridesOf(w).map(l => l.p.mode).join('>');
 export const costOf = (net, w) => tripFare(net, ridesOf(w).length > 1 ? w.legs : ridesOf(w));
 
-// The longest time spent waiting between two rides. "292 minutes to DLF" at 11:45 pm was a last bus
+// The longest time spent waiting between two rides. "290 minutes to DLF" at 11:45 pm was a last bus
 // to Poonamallee and then four hours standing there until the first morning bus.
 export function longestWait(trip) {
   let at = null, worst = 0;
