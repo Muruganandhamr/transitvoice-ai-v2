@@ -17,8 +17,10 @@ export const minutesOf = (d = new Date()) => { const x = inIndia(d); return x.ge
 export function loadNetwork(json) {
   const stops = json.stops.map(([id, name, lat, lng, mode, full], i) => ({ i, id, name, lat, lng, mode, full: full || name }));
   const patterns = json.patterns.map(p => {
-    const [label, mode] = json.routes[p.r];
-    return { ...p, label, mode, svc: Array.isArray(p.v) ? p.v : null, svc0: Array.isArray(p.v) ? null : p.v };
+    const [label, mode, num] = json.routes[p.r]; // num: a suburban train's own number
+    // The direct Central - Airport train via Koyambedu: a Green Line service (see rideOn).
+    const through = mode === 'metro' && label.includes('–');
+    return { ...p, label: through ? 'Green' : label, alandur: through ? p.s.findIndex(g => /alandur/i.test(stops[g].name)) : null, mode, num: num ?? null, svc: Array.isArray(p.v) ? p.v : null, svc0: Array.isArray(p.v) ? null : p.v };
   });
   const stopPats = stops.map(() => []);
   patterns.forEach((p, pi) => p.s.forEach((g, i) => { if (i < p.s.length - 1) stopPats[g].push(pi, i); }));
@@ -157,6 +159,17 @@ export function earliestDep(net, p, i, T, weekday) {
   return best;
 }
 
+// The line a metro ride is on, as CMRL names it. The direct Central - Koyambedu - Airport train is a
+// Green Line service that carries on along the Blue Line's tracks after Alandur, so a ride on it is
+// "Green Line", unless the whole ride is between Alandur and the Airport, where every train is "Blue Line".
+// Returns the pattern as this rider sees it; crosses = they pass Alandur and stay on.
+export function rideOn(p, i, j) {
+  if (p.alandur == null) return p;
+  const out = p.alandur > p.s.length / 2; // Central to Airport; the other way Alandur comes early
+  const tail = out ? i >= p.alandur : j <= p.alandur;
+  return { ...p, label: tail ? 'Blue' : 'Green', crosses: !tail && i < p.alandur && j > p.alandur };
+}
+
 // Every direct ride from any origin stop to any destination stop. One per route label, best first.
 export function directOptions(net, from, to, T, weekday, { mode = null, horizon = 240, avoid = null } = {}) {
   const dest = new Map(to.stops.map(x => [x.g, x.walk]));
@@ -166,18 +179,19 @@ export function directOptions(net, from, to, T, weekday, { mode = null, horizon 
     for (let k = 0; k < sp.length; k += 2) {
       const p = net.patterns[sp[k]], i = sp[k + 1];
       if (mode && p.mode !== mode) continue;
-      if (avoid?.includes(`${p.mode}:${p.label}`)) continue; // "any other way?"
       let j = -1;
       for (let x = i + 1; x < p.s.length; x++) if (dest.has(p.s[x]) && p.s[x] !== o.g) { j = x; break; }
       if (j < 0) continue;
+      const seen = rideOn(p, i, j);
+      if (avoid?.includes(`${p.mode}:${seen.label}`)) continue; // "any other way?"
       const dep = earliestDep(net, p, i, T + o.walk, weekday);
       if (dep == null || dep - T > horizon) continue;
       const arr = dep + p.o[j] - p.o[i] + dest.get(p.s[j]);
-      const key = `${p.mode}:${p.label}`;
+      const key = `${p.mode}:${seen.label}`;
       const cur = best.get(key);
       const deps = cur ? cur.deps : [];
       deps.push(dep, earliestDep(net, p, i, dep + 1, weekday));
-      if (!cur || arr < cur.arr) best.set(key, { p, pi: sp[k], i, j, from: o.g, to: p.s[j], walk: o.walk, dep, arr, deps });
+      if (!cur || arr < cur.arr) best.set(key, { p: seen, pi: sp[k], i, j, from: o.g, to: p.s[j], walk: o.walk, dep, arr, deps });
     }
   }
   const list = [...best.values()].sort((a, b) => a.arr - b.arr || a.dep - b.dep);
@@ -205,7 +219,7 @@ export function lastDeparture(net, from, to, weekday, { mode = null } = {}) {
       for (let t = p.t.length - 1; t >= 0; t--) {
         if (!runs(net, p, t, weekday)) continue;
         const dep = p.t[t] + p.o[i];
-        if (!best || dep > best.dep) best = { p, pi: sp[k], i, j, from: o.g, to: p.s[j], dep, arr: dep + p.o[j] - p.o[i] };
+        if (!best || dep > best.dep) best = { p: rideOn(p, i, j), pi: sp[k], i, j, from: o.g, to: p.s[j], dep, arr: dep + p.o[j] - p.o[i] };
         break;
       }
     }
@@ -272,7 +286,7 @@ export function planTrip(net, from, to, T, weekday, { maxRides = 3, horizon = 30
       const sp = net.stopPats[g];
       for (let q = 0; q < sp.length; q += 2) {
         const pi = sp[q], i = sp[q + 1];
-        if (mode && net.patterns[pi].mode !== mode) continue; // "metro to X": metro rides only
+        if (mode && !mode.includes(net.patterns[pi].mode)) continue; // "metro to X": metro rides only. A list allows several kinds
         if (avoid?.includes(`${net.patterns[pi].mode}:${net.patterns[pi].label}`)) continue;
         if (!queue.has(pi) || i < queue.get(pi)) queue.set(pi, i);
       }
@@ -331,7 +345,7 @@ export function planTrip(net, from, to, T, weekday, { maxRides = 3, horizon = 30
     let lab = end ? rounds[k].rides.get(g) : rounds[k].label.get(g);
     end = false;
     if (lab.type === 'walk') { legs.unshift({ mode: 'walk', from: lab.from, to: g, minutes: lab.w }); g = lab.from; lab = rounds[k].rides.get(g); }
-    const p = net.patterns[lab.pi];
+    const p = rideOn(net.patterns[lab.pi], lab.b, lab.a);
     legs.unshift({ mode: p.mode, label: p.label, p, pi: lab.pi, i: lab.b, j: lab.a, from: p.s[lab.b], to: p.s[lab.a],
       dep: lab.start + p.o[lab.b], arr: lab.start + p.o[lab.a] });
     g = p.s[lab.b]; k--;

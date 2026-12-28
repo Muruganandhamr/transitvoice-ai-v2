@@ -325,7 +325,8 @@ for (const [tripId, list] of tripStops) {
     if (routeIdx.has(rk)) { routeIdx.set(t.route_id, routeIdx.get(rk)); } else {
     routeIdx.set(rk, routeList.length);
     routeIdx.set(t.route_id, routeList.length);
-    routeList.push([label, modeOf(r)]);
+    // Suburban trains also carry their number ("40001"), which station boards and NTES show.
+    routeList.push(modeOf(r) === 'train' && r.route_short_name ? [label, 'train', r.route_short_name] : [label, modeOf(r)]);
   } }
   if (!serviceIdx.has(mask)) { serviceIdx.set(mask, serviceList.length); serviceList.push(mask); }
   let p = patterns.get(pk);
@@ -348,15 +349,19 @@ const grid = new Map();
 for (const g of groups) { const c = cell(g); (grid.get(c) || grid.set(c, []).get(c)).push(g); }
 const walks = groups.map(g => {
   const [a, b] = cell(g).split(',').map(Number);
-  const near = [];
-  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+  const near = [], rail = [];
+  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
     for (const h of grid.get(`${a + i},${b + j}`) || []) {
       if (h === g) continue;
       const d = km(g, h);
-      if (d <= 0.45) near.push([h.i, Math.max(1, Math.round(d * 1.3 / 4.5 * 60))]);
+      const walk = [h.i, Math.max(1, Math.round(d * 1.3 / 4.5 * 60))];
+      // Station to station, people walk further, and a crowd of bus stops must not push the station off
+      // the list. Central Metro / Park to Park Town (500 m) is the change for Thirumayilai.
+      if (g.mode !== 'bus' && h.mode !== 'bus') { if (d <= 0.65) rail.push(walk); }
+      else if (d <= 0.45) near.push(walk);
     }
   }
-  return near.sort((x, y) => x[1] - y[1]).slice(0, 8).flat();
+  return [...rail, ...near.sort((x, y) => x[1] - y[1]).slice(0, 8)].sort((x, y) => x[1] - y[1]).flat();
 });
 
 // ---------- metro fares (zone based) ----------

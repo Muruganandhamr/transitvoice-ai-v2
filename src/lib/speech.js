@@ -21,7 +21,7 @@ export function stopListening() {
 }
 
 // onPartial(text) fires while the person is still talking (live captions).
-// onResult(text, confidence) fires once at the end; onSilence() after `silenceMs` of nothing.
+// onResult(text, confidence, allGuesses) fires once at the end; onSilence() after `silenceMs` of nothing.
 // lang: 'en-IN' (English with Tamil words mixed in, written in Latin letters) or 'ta-IN'
 // (Tamil, which the browser writes in Tamil script; lib/tamil.js reads that).
 export function listen({ onPartial, onResult, onSilence, onError, silenceMs = 6000, lang = 'en-IN' }) {
@@ -29,7 +29,7 @@ export function listen({ onPartial, onResult, onSilence, onError, silenceMs = 60
   rec = new SR();
   rec.lang = lang;
   rec.interimResults = true;
-  rec.maxAlternatives = 3;
+  rec.maxAlternatives = 5;
   let done = false;
   let heardSomething = false;
   const finish = fn => (...a) => { if (done) return; done = true; clearTimeout(silenceTimer); fn?.(...a); };
@@ -42,8 +42,10 @@ export function listen({ onPartial, onResult, onSilence, onError, silenceMs = 60
       onPartial?.(Array.from(e.results).map(r => r[0].transcript).join(' '));
       return;
     }
-    const best = Array.from(res).sort((a, b) => b.confidence - a.confidence)[0];
-    finish(onResult)(best.transcript, best.confidence || 0.9); // some browsers report 0
+    const guesses = Array.from(res).sort((a, b) => b.confidence - a.confidence);
+    const best = guesses[0];
+    // The other guesses go along too: the right place name is often the second one (see bestHearing).
+    finish(onResult)(best.transcript, best.confidence || 0.9, guesses.map(g => g.transcript)); // some browsers report 0
   };
   rec.onerror = e => {
     if (e.error === 'no-speech' || e.error === 'aborted') return finish(onSilence)();

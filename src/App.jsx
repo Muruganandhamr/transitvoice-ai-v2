@@ -1,5 +1,7 @@
 import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
-import { respond, onSilence, changeOrigin, initialState, CONFIDENCE_MIN } from './lib/dialog.js';
+import { respond, onSilence, changeOrigin, initialState, CONFIDENCE_MIN, chooseWay, bestHearing } from './lib/dialog.js';
+import { place } from './components/Vehicle.jsx';
+import { OtherWays, AllStops } from './components/Compare.jsx';
 import { loadNetwork, minutesOf, weekdayOf, nearestStop, refName, clock } from './lib/network.js';
 import { POPULAR, R } from './lib/reply.js';
 import { TAMIL_LEXICON, norm, buildPlaceIndex, parseUtterance, isYes, isNo } from './lib/parser.js';
@@ -40,8 +42,9 @@ const offHours = () => { const m = minutesOf(new Date()); return m >= 23.5 * 60 
 function toRef(net, v) {
   if (!v) return null;
   if (/^[psm]:/.test(v)) return refName(net, v) ? v : null;
-  if (net.stopById.has(v)) return `s:${v}`;
+  // The area before a stop of the same name: one "Anna Nagar" bus stop is a village 30 km away.
   if (net.placeById.has(v)) return `p:${v}`;
+  if (net.stopById.has(v)) return `s:${v}`;
   const area = net.placeById.get(v.split('-')[0]);
   return area ? area.ref : null;
 }
@@ -57,6 +60,8 @@ function decisionOf(reply) {
   if (reply.ask === 'destination') return 'Destination missing, so it asked where to go.';
   if (reply.reminder) return `Set an alert for when ${reply.reminder.id} is about ${reply.reminder.stopsAway} stops away, from the scheduled stop times.`;
   const c = reply.card, k = c?.kind;
+  if (!c && reply.scope === 'noData') return 'Asked for something the timetable data does not hold, so it said so.';
+  if (k === 'line') return 'Asked about a route, so it listed the stops instead of planning a trip.';
   if (k === 'next') return c.switched ? `No direct ${c.switched}, so it offered the fastest other ride and said so.`
     : `Picked the earliest arrival of ${1 + (c.options?.length || 0)} direct routes.`;
   if (k === 'plan') return c.changes ? `No good direct ride, so it planned a trip with ${c.changes} change${c.changes > 1 ? 's' : ''}.` : 'Planned a direct trip.';
@@ -88,8 +93,8 @@ const TAG_TA = { bus: 'பேருந்து', train: 'ரயில்', metr
 function Understood({ u, heard, onEdit, t, pn, lang }) {
   const tag = x => (lang === 'ta' ? TAG_TA[String(x).toLowerCase()] || x : x);
   const parts = [u.mode, u.when, u.pref].filter(Boolean).map(tag);
-  const from = u.from && pn(u.from), to = u.to && pn(u.to);
-  const then = (u.then || []).map(pn);
+  const from = u.from && place(pn, u.from), to = u.to && place(pn, u.to);
+  const then = (u.then || []).map(x => place(pn, x));
   const arrow = <><span aria-hidden="true"> → </span><span className="sr-only"> {t.toWord} </span></>;
   return (
     <button className="understood" onClick={onEdit} >
@@ -275,6 +280,14 @@ function Main({ net }) {
     show(out.reply, { text, confidence, source, ms });
   }, [show]);
 
+  // Tapping one of the other ways makes it the answer.
+  const pickWay = n => {
+    const out = chooseWay(dialog.current, n, ctx());
+    if (!out) return;
+    dialog.current = out.state;
+    show(out.reply);
+  };
+
   function startListening() {
     if (!recognitionSupported()) { setSheet('type'); return; }
     stopSpeaking();
@@ -284,7 +297,7 @@ function Main({ net }) {
     listen({
       lang: prefs.voice === 'ta' ? 'ta-IN' : 'en-IN',
       onPartial: setPartial,
-      onResult: (text, conf) => { tone('end'); handle(text, conf, 'voice'); },
+      onResult: (text, conf, all) => { tone('end'); handle(bestHearing(all || [text], net.index) || text, conf, 'voice'); },
       onSilence: () => { setPartial(''); setPhase('idle'); if (tripRef.current?.ref.current) return; const out = onSilence(dialog.current); dialog.current = out.state; show(out.reply); },
       onError: err => {
         logError('microphone', { name: err, message: err });
@@ -572,24 +585,12 @@ function Main({ net }) {
                       </button>
                     )}
                   </div>
-                  {card.options?.length > 0 && (
-                    <details className="others">
-                      <summary>{t.otherWays(card.options.length)}</summary>
-                      {card.options.map(o => (
-                        <div className="other" key={o.id}>
-                          <ModeTag mode={o.mode} t={t} iconOnly />
-                          <b>{t.line(pn(o.id))}</b>
-                          <span className="other-when">
-                            <span>{o.at ? t.atTime(o.at) : t.inAbout(Math.max(1, Math.round(o.wait - elapsed)))}</span>
-                            <span className="dim clip" title={o.towards || o.from}>{o.towards ? t.towards(pn(o.towards))
-                              : o.later >= 2 && o.from === card.from ? t.arrivesLater(o.later) : t.fromStop(pn(o.from))}</span>
-                          </span>
-                        </div>
-                      ))}
-                    </details>
-                  )}
+                  {card.options?.length > 0 && <OtherWays options={card.options} elapsed={elapsed} onPick={pickWay} t={t} pn={pn} />}
+                  {card.cost && <p className="fare-foot">{t.fareFoot((card.rides || []).some(r => net.patterns[r.pi].mode === 'bus') || card.options?.some(o => (o.legs || []).some(l => l.mode === 'bus')))}</p>}
                 </>
               )}
+
+              {card?.rides && <AllStops key={view.seq} net={net} rides={card.rides} t={t} pn={pn} />}
 
               {view.error && <p className="error" role="alert">{view.error}</p>}
               {retry}

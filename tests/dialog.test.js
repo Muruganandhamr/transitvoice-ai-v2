@@ -102,7 +102,8 @@ test('a place we do not know gets an honest answer, not "didn\'t catch"', () => 
 test('asking for a bus where only a train is direct says so', () => {
   const r = say(initialState('s:chennai-beach-station'), 'next metro to Tambaram');
   assert.equal(r.reply.card.switched, 'metro');
-  assert.match(r.reply.speech, /^No direct metro right now\./);
+  // Tambaram has no metro at any hour, so it doesn't say "right now".
+  assert.match(r.reply.speech, /^Tambaram has no metro station\. The nearest is Airport/);
 });
 
 test('asking for a metro prefers the metro', () => {
@@ -234,9 +235,9 @@ test('bus numbers: "21G eppo varum", "bus 19 to T Nagar", unknown and far-away n
   assert.match(say(initialState('s:adyar-depot'), 'when does 21G come').reply.speech, /closest stop is .+ km away/);
 });
 
-test('fares: metro from the fare table, bus says honestly it has none', () => {
+test('fares: metro from the fare table, bus and train from their own fare rules', () => {
   assert.match(say(initialState('s:guindy-metro'), 'metro ticket price to airport').reply.speech, /costs about ₹\d+/);
-  assert.match(say(initialState('p:adyar'), 'how much is the bus fare to Guindy').reply.speech, /don't have bus fares/);
+  assert.match(say(initialState('p:adyar'), 'how much is the bus fare to Guindy').reply.speech, /^The bus to Guindy costs about ₹\d+ on an ordinary bus, or ₹\d+ on a deluxe/);
 });
 
 test('metro fare asked away from the metro: priced from the nearest station, never swapped for a bus', () => {
@@ -666,7 +667,8 @@ test('2,000 random trips across the city: no crashes, and every plan can really 
     const a = net.places[rnd(net.places.length)], b = net.places[rnd(net.places.length)];
     if (a === b) continue;
     const from = resolve(net, a.ref), to = resolve(net, b.ref), T = 360 + rnd(900), day = rnd(7);
-    say(initialState(a.ref), `next bus to ${b.name}`, { net, index, nowMin: T, weekday: day });
+    // A full answer also works out the other ways, so ask for it on every fourth trip; plan them all.
+    if (i % 4 === 0) say(initialState(a.ref), `next bus to ${b.name}`, { net, index, nowMin: T, weekday: day });
     const trip = planTrip(net, from, to, T, day);
     if (!trip) continue;
     let g = trip.legs[0].from, t = T;

@@ -37,7 +37,8 @@ A log of what changed and why, for the case study. The "problem" column states d
 
 ## Accessibility
 
-- Atkinson Hyperlegible (designed for low-vision readers) for all text. Barlow Condensed only for route numbers.
+- Roboto for English and numbers. Roboto has no Tamil letters, so Noto Sans Tamil draws those.
+- Every vehicle has a solid colour badge (bus number, train number, metro line in its own colour) followed by where its route starts and ends.
 - Text size setting (Large and Extra large) scales the whole interface.
 - Slow speaking speed setting.
 - Tamil captions on every answer, and spoken Tamil when the device has a Tamil voice.
@@ -112,7 +113,7 @@ Testing the hero question on real data broke it at once: **there is no stop call
 ## Still out of scope
 
 - Live positions. Chennai One has live tracking, but there is no public API for it. That stays the first partnership ask.
-- Bus fares (not in the feed). Metro fares come from the CMRL fare table, which is dated 2021.
+- Exact bus fares (fare stages are not in the feed, so bus fares are an estimate from distance and say so). Metro fares come from the CMRL fare table, which is dated 2021.
 - Exact bus bays. The card says which stop and which direction ("Towards ..."), which is what the data supports.
 
 # v2.3: off-script eval
@@ -127,7 +128,7 @@ An eval of 40 questions phrased the way mentors and speech-to-text actually prod
 | "Thousand Lights" asked about a different stop | Metro stations also match without the word "Metro" |
 | "Mylapore ku bus enna" asked "Did you mean?" | Tamil particles (ku, la, poga, irundhu) are never part of a place name |
 | "Bus number 21G timing" | Bus numbers understood: next one near you in each direction, or "Bus 21G doesn't stop near you; its closest stop is ..." |
-| "How much is the ticket?" | Metro fare from the fare table; bus fares are not in the data, so it says so instead of guessing |
+| "How much is the ticket?" | The fare first. Metro from the fare table, train by distance slab, bus as an ordinary-to-deluxe estimate, labelled as one |
 | Three-ride plans were too long to follow by ear | Only the first step is spoken, then "2 more steps, shown on screen" |
 
 Result: 40/40 on the original set, and 24/25 on 25 new questions written afterwards (the last one is a fair "Did you mean Poonamallee?"). `npm run eval` reruns it.
@@ -164,7 +165,7 @@ Result: 40/40 on the original set, and 24/25 on 25 new questions written afterwa
 **UI icons:** Material Symbols Rounded (Apache 2.0), inlined as SVG paths (`src/lib/icons.js`), so no icon font is downloaded.
 
 **Kept for accessibility:**
-- Atkinson Hyperlegible fills M3's brand typeface slot.
+- Roboto fills M3's brand typeface slot.
 - The base text size is 20/24px.
 - Every touch target is at least 48px.
 - Every text colour pair is at least 5:1 contrast in both themes.
