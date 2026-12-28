@@ -42,6 +42,8 @@ const en = {
   choice: c => c,
   // Board
   mode: { bus: 'Bus', train: 'Train', metro: 'Metro', walk: 'Walk' },
+  fromWord: 'From', toLabel: 'To', yourTrip: 'Your trip', yourRide: m => `Your ${{ bus: 'bus', train: 'train', metro: 'metro' }[m]}`, nearPlace: p => `near ${p}`, walkFirst: m => `${m} min walk`,
+  routeOf: m => ({ bus: 'Bus route', train: 'Train route', metro: 'Metro route' }[m]),
   lineName: id => `${id} Line`, takeB: x => <>Take {x}</>, changeB: x => <>Change to {x}</>,
   due: 'Due now', min: 'min', trainTo: x => `Train to ${x}`, sched: 'Timetable, not live. Traffic can change it.', schedAt: (d, a) => { // "8:35 · arrives 8:47 am": one am is enough, and it never wraps alone
     const nb = x => x.replace(' ', '\u00a0');
@@ -129,6 +131,8 @@ const ta = {
   loadLede: 'ஒரு முறை மட்டும் சுமார் 400 KB.', loadFailLede: 'இணைய இணைப்பைச் சரிபார்த்து பக்கத்தை மீண்டும் ஏற்றுங்கள்.', tryAgain: 'மீண்டும் முயற்சி',
   choice: c => ({ Yes: 'ஆம்', No: 'இல்லை' }[c] || c),
   mode: MODE_TA,
+  fromWord: 'புறப்பாடு', toLabel: 'சேருமிடம்', yourTrip: 'உங்கள் பயணம்', yourRide: m => `உங்கள் ${MODE_TA[m]}`, nearPlace: p => `${p} அருகில்`, walkFirst: m => `${m} நிமி நடை`,
+  routeOf: m => ({ bus: 'பேருந்து வழி', train: 'ரயில் வழி', metro: 'மெட்ரோ வழி' }[m]),
   lineName: id => `${LINE_TA[id] || id} வழித்தடம்`, takeB: x => x, changeB: x => <>{x} க்கு மாறவும்</>,
   due: 'வருகிறது', min: 'நிமி', trainTo: x => `${x} ரயில்`, sched: 'அட்டவணை நேரம், நேரடி அல்ல', schedAt: (d, a) => (a ? `${d} → ${a}` : d),
   gone: 'போயிருக்கலாம்', showNext: 'அடுத்ததைக் காட்டு', stale: n => `அட்டவணை ${n} மாதம் பழையது. நிறுத்தத்தில் பாருங்கள்.`,

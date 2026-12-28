@@ -189,7 +189,7 @@ export const R = {
         (best.next != null && !switched ? ` அடுத்தது ${roundMin(best.next - now)} நிமிடத்தில்.` : ''),
       card: {
         kind: 'next', mode: p.mode, id: lineId(net, p), ...who(net, p), wait: best.dep - now, next: best.next != null ? best.next - now : null,
-        ride: best.arr - best.dep, to: onScreen(B), from: stopFull(net, best.from), walk: best.walk, towards: headsign(net, p, true), fare,
+        ride: best.arr - best.dep, to: onScreen(B), off: stopFull(net, best.to), from: stopFull(net, best.from), walk: best.walk, towards: headsign(net, p, true), fare,
         platform: p.p?.[best.i] || null, switched: switched ? asked : null, noStation: Boolean(switched && opt.noStation), faster: switched && opt.slowerBy ? roundMin(opt.slowerBy) : null,
         depAt: clock(best.dep), arriveAt: clock(best.arr),
         at: opt.when ? clock(best.dep) : null, whenLabel: opt.when?.label ?? null, nextAt: opt.when && best.next != null ? clock(best.next) : null,

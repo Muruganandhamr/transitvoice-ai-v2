@@ -52,7 +52,7 @@ async function test(name, fn, { query = FIXED, width = 390, height = 844, init =
 await test('voice: question to answer, with scheduled time and "not live"', async a => {
   await a.say('Next bus to T Nagar');
   assert.match(await a.trip(), /Adyar.*T\. Nagar/);
-  assert.match(await a.page.innerText('.board'), /Scheduled \d+:\d\d · arrives \d+:\d\d\sam/);
+  assert.match(await a.page.innerText('.board'), /From\s+[\s\S]+?\d+:\d\d am\s+To\s+[\s\S]+?\d+:\d\d am/);
   assert.match(await a.page.innerText('.board'), /not live/i);
 });
 await test('voice: two stops, then "next stop"', async a => {
@@ -147,13 +147,13 @@ await test('guide: questions during the trip are answered; a new place asks befo
 await test('practice link says it is practice and uses the time now unless a time is set', async a => {
   assert.match(await a.page.innerText('.banner'), /Practice trip\. It moves by itself, 20 times faster/);
   assert.doesNotMatch(await a.page.innerText('.banner'), /not the time now/);
-  await a.type('next bus to T Nagar'); assert.match(await a.page.innerText('.board-when'), /Scheduled 2:\d\d/);
+  await a.type('next bus to T Nagar'); assert.match(await a.page.innerText('.trip'), /From[\s\S]+?2:\d\d/);
   await a.page.click('.banner button'); await a.page.waitForSelector('.home'); assert.equal(await a.page.locator('.banner').count(), 0);
 }, { query: 'near=adyar&sim=20', clock: '2026-12-23T08:30:00Z' }); // 2 pm in Chennai
 await test('a fixed time is labelled, and "Use time now" goes back to the real clock', async a => {
   assert.match(await a.page.innerText('.banner'), /Showing 8:30 am times, not the time now/);
   await a.page.click('text=Use time now'); await a.type('next bus to T Nagar');
-  assert.match(await a.page.innerText('.board-when'), /Scheduled 2:\d\d/);
+  assert.match(await a.page.innerText('.trip'), /From[\s\S]+?2:\d\d/);
 }, { clock: '2026-12-23T08:30:00Z' });
 await test('guide: a reload in the middle offers to continue the trip', async a => {
   await a.type('next bus to T Nagar'); await a.page.click('.start-trip'); await main(a); await main(a);

@@ -1,5 +1,6 @@
 import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import { respond, onSilence, changeOrigin, initialState, CONFIDENCE_MIN, chooseWay, bestHearing } from './lib/dialog.js';
+import { place } from './components/Vehicle.jsx';
 import { OtherWays, AllStops } from './components/Compare.jsx';
 import { loadNetwork, minutesOf, weekdayOf, nearestStop, refName, clock } from './lib/network.js';
 import { POPULAR, R } from './lib/reply.js';
@@ -92,8 +93,8 @@ const TAG_TA = { bus: 'பேருந்து', train: 'ரயில்', metr
 function Understood({ u, heard, onEdit, t, pn, lang }) {
   const tag = x => (lang === 'ta' ? TAG_TA[String(x).toLowerCase()] || x : x);
   const parts = [u.mode, u.when, u.pref].filter(Boolean).map(tag);
-  const from = u.from && pn(u.from), to = u.to && pn(u.to);
-  const then = (u.then || []).map(pn);
+  const from = u.from && place(pn, u.from), to = u.to && place(pn, u.to);
+  const then = (u.then || []).map(x => place(pn, x));
   const arrow = <><span aria-hidden="true"> → </span><span className="sr-only"> {t.toWord} </span></>;
   return (
     <button className="understood" onClick={onEdit} >

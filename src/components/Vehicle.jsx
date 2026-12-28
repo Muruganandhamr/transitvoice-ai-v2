@@ -9,8 +9,27 @@ export function Badge({ v, t, className = '' }) {
   return <span className={`veh veh-${v.mode}${line} ${className}`}><span className="veh-icon"><Icon name={v.mode} /></span><span className="veh-text"><span className="sr-only">{t.mode[v.mode]} </span>{text}</span></span>;
 }
 
-// "Thiruverkadu Bus Stand → Royapuram Bus Stand"
+// Where the vehicle itself runs, which is usually longer than your trip, so it always carries a label:
+// "Train route: Chennai Beach → Chengalpattu".
 export function Ends({ v, t, pn, className = '' }) {
   if (!v.start || !v.end) return null;
-  return <span className={`ends ${className}`}>{pn(v.start)}<span aria-hidden="true"> → </span><span className="sr-only"> {t.toWord} </span>{pn(v.end)}</span>;
+  return <span className={`ends ${className}`}>{t.routeOf(v.mode)}: {pn(v.start)}<span aria-hidden="true"> → </span><span className="sr-only"> {t.toWord} </span>{pn(v.end)}</span>;
+}
+
+// "Airport Metro" is a station, and says so.
+export const place = (pn, name) => pn(String(name).replace(/ Metro$/, ' Metro station'));
+
+// Your trip, source and destination on their own labelled lines: name, then platform or walk, then time.
+export function Trip({ from, to, t, pn }) {
+  return (
+    <dl className="trip">
+      {[[t.fromWord, from], [t.toLabel, to]].map(([label, x]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd><b>{place(pn, x.name)}</b>{x.sub && <small>{x.sub}</small>}</dd>
+          {x.at && <dd className="trip-at">{x.at}</dd>}
+        </div>
+      ))}
+    </dl>
+  );
 }
