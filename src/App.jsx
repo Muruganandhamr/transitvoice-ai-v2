@@ -460,14 +460,15 @@ function Main({ net }) {
     <div className={`shell text-${prefs.textSize} ${presenter ? 'with-presenter' : ''}`}>
       <main className="app">
         <header className="top">
+          <span className="brand">TransitVoice AI</span>
           {/* Both languages side by side, each in its own script, with the one in use filled in. */}
           <div className="lang" role="group" aria-label={t.iSpeak}>
-            {[['en', 'English'], ['ta', 'தமிழ்']].map(([k, name]) => (
-              <button key={k} lang={k} className={lang === k ? 'on' : ''} aria-pressed={lang === k} onClick={() => lang !== k && setVoice(k)}>{name}</button>
+            {[['en', 'EN', 'EN, English'], ['ta', 'தமிழ்', 'தமிழ்']].map(([k, name, full]) => (
+              <button key={k} lang={k} aria-label={full} className={lang === k ? 'on' : ''} aria-pressed={lang === k} onClick={() => lang !== k && setVoice(k)}>{name}</button>
             ))}
           </div>
           <button className="icon-btn" onClick={() => setSheet('settings')} aria-label={t.settings}>
-            <Icon name="tune" />
+            <Icon name="settings" />
           </button>
         </header>
           {!trip.j && <button className="origin-pill" onClick={() => setSheet('stop')} aria-label={t.fromLabel(prefs.origin && pn(refName(net, prefs.origin)))}>

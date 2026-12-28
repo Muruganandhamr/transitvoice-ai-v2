@@ -114,8 +114,8 @@ await test('route card audio: off stops mid-sentence and is remembered, on reads
 });
 await test('language: both choices visible, the one in use marked, tapping it again changes nothing', async a => {
   const on = () => a.page.innerText('.lang [aria-pressed="true"]');
-  assert.equal(await a.page.locator('.lang button').count(), 2); assert.equal(await on(), 'English');
-  await a.page.click('.lang button >> nth=0'); assert.equal(await on(), 'English');
+  assert.equal(await a.page.locator('.lang button').count(), 2); assert.equal(await on(), 'EN');
+  await a.page.click('.lang button >> nth=0'); assert.equal(await on(), 'EN');
   await a.page.click('.lang button >> nth=1'); assert.equal(await on(), 'தமிழ்'); assert.equal(await a.page.evaluate(() => document.documentElement.lang), 'ta');
   await a.page.click('.lang button >> nth=0'); assert.equal(await a.page.evaluate(() => document.documentElement.lang), 'en');
 });

@@ -9,7 +9,7 @@ const en = {
   setWhere: 'Set where you are',
   from: name => <>From <b>{name}</b></>,
   fromLabel: name => `Starting from: ${name || 'not set'}. Change`,
-  settings: 'Settings', audio: 'Audio', audioOn: 'Audio on', audioOff: 'Audio off', audioOffTrip: 'Audio is off. Watch this screen for when to get down.',
+  settings: 'Settings', audio: 'Audio', audioOffTrip: 'Audio is off. Watch this screen for when to get down.',
   fewBuses: 'Few buses run now.', try830: 'Try 8:30 am',
   homeTitle: 'Where do you want to go?',
   homeLede: "Tap the mic and ask, just like you'd ask the conductor.",
@@ -96,7 +96,7 @@ const ta = {
   setWhere: 'நீங்கள் எங்கே இருக்கிறீர்கள்?',
   from: name => <b>{name}</b>,
   fromLabel: name => `புறப்படும் இடம்: ${name || 'இல்லை'}. மாற்று`,
-  settings: 'அமைப்புகள்', audio: 'ஒலி', audioOn: 'ஒலி உண்டு', audioOff: 'ஒலி இல்லை', audioOffTrip: 'ஒலி அணைந்துள்ளது. இறங்குமிடத்தைத் திரையில் பாருங்கள்.',
+  settings: 'அமைப்புகள்', audio: 'ஒலி', audioOffTrip: 'ஒலி அணைந்துள்ளது. இறங்குமிடத்தைத் திரையில் பாருங்கள்.',
   fewBuses: 'இப்போது குறைவான பேருந்துகள்.', try830: 'காலை 8:30 முயற்சி',
   // Tamil runs longer than English, so the Tamil screen says less: short words, icons over labels.
   compact: true,

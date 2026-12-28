@@ -68,10 +68,10 @@ h1, h2, h3, p { margin: 0; }
 .origin-pill .chev { color: var(--c2); margin-left: auto; }
 .dot { display: none; }
 /* Language: both choices always visible, the one in use filled in */
+.brand { flex: 1; min-width: 0; font-size: 19px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; }
 .lang { flex: none; display: flex; padding: 3px; border-radius: var(--shape-full); background: var(--md-sys-color-surface-container-highest); }
-.lang button { min-height: 44px; min-width: 64px; padding: 0 12px; border: 0; border-radius: var(--shape-full); background: transparent; color: var(--c2); font-size: 16px; font-weight: 700; }
+.lang button { min-height: 44px; min-width: 46px; padding: 0 11px; border: 0; border-radius: var(--shape-full); background: transparent; color: var(--c2); font-size: 16px; font-weight: 700; }
 .lang button.on { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
-.top .icon-btn { margin-left: auto; }
 .icon-btn { width: 48px; height: 48px; display: grid; place-items: center; border: 0; background: transparent; border-radius: var(--shape-full); color: var(--c2); }
 .icon-btn .icon { width: 24px; height: 24px; }
 
@@ -137,7 +137,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .board:focus { outline: none; }
 .board:focus-visible { outline: 3px solid var(--md-sys-color-primary); outline-offset: 2px; }
-.board-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; padding-right: 112px; }
+.board-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; padding-right: 52px; }
 .board-dest { font-size: var(--title-m); font-weight: 700; text-align: right; }
 .board-kicker { min-width: 0; font-size: var(--label-l); color: var(--c2); font-weight: 700; }
 .board-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 6px; }
@@ -165,17 +165,17 @@ h1, h2, h3, p { margin: 0; }
 .board-headline { font-size: var(--title-l); font-weight: 700; }
 /* Notes ("Usually cheapest", "Estimated Sunday times"): assist-chip style, above the content */
 .board-note {
-  display: inline-block; max-width: calc(100% - 112px); margin-bottom: 12px; padding: 4px 12px; border-radius: var(--shape-s);
+  display: inline-block; max-width: calc(100% - 52px); margin-bottom: 12px; padding: 4px 12px; border-radius: var(--shape-s);
   background: var(--md-sys-color-tertiary-container); color: var(--md-sys-color-on-tertiary-container);
   font-size: var(--label-m); font-weight: 700; line-height: 1.4;
 }
 .board-sched { margin-top: 14px; font-size: var(--label-m); color: var(--c2); display: flex; align-items: center; gap: 6px; }
 .board-sched::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--md-sys-color-outline); }
 /* Audio on / off for this card, top right; "Hear again" at the bottom while it is on */
-.audio { position: absolute; right: 10px; top: 10px; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 12px; border: 1px solid transparent;
-  border-radius: var(--shape-full); background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.audio { position: absolute; right: 10px; top: 10px; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 1px solid transparent;
+  border-radius: var(--shape-full); background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
 .audio.off { background: var(--md-sys-color-surface); color: var(--c2); border-color: var(--md-sys-color-outline); }
-.audio .icon { width: 20px; height: 20px; }
+.audio .icon { width: 24px; height: 24px; }
 .hear { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; margin-top: 6px; padding: 0 14px 0 0; border: 0; background: transparent; color: var(--md-sys-color-primary); font-size: var(--label-l); font-weight: 700; }
 .hear .icon { width: 20px; height: 20px; }
 .nav-alarm .hear { color: inherit; }
@@ -517,7 +517,7 @@ html:lang(ta) .board-min small { font-size: .32em; }
 .nav-marks .icon { width: 22px; height: 22px; }
 .nav-marks i { flex: 1; min-width: 4px; height: 3px; border-radius: 2px; background: var(--line); }
 .nav-marks i.past { background: var(--md-sys-color-primary); }
-.nav-kicker { display: flex; align-items: center; gap: 8px; min-height: 36px; padding-right: 112px; font-size: var(--label-l); font-weight: 700; color: var(--c2); }
+.nav-kicker { display: flex; align-items: center; gap: 8px; min-height: 36px; padding-right: 52px; font-size: var(--label-l); font-weight: 700; color: var(--c2); }
 .nav-title { margin-top: 10px; font-size: var(--headline-s); line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
 .nav-number { margin: 10px 0 4px; font-size: var(--display-l); line-height: 1; font-weight: 700; letter-spacing: -.02em; color: var(--md-sys-color-primary); }
 .nav-number small { font-size: .34em; font-weight: 400; letter-spacing: 0; color: var(--c2); }
