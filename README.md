@@ -32,7 +32,7 @@ Demo link with a fixed morning time, a set stop, fast reminders and the AI panel
 
 - **Audio icon** on the route card and the guided trip card. Off stops the voice and beeps at once and is remembered; on reads the card aloud.
 - **EN | தமிழ்** side by side, with the one in use filled in. It was one button that said தமிழ் whichever language was on.
-- All twelve points of tester feedback and what changed: [docs/TESTER_FEEDBACK.md](docs/TESTER_FEEDBACK.md)
+- All 15 points of tester feedback from 10 daily commuters and what changed: [docs/TESTER_FEEDBACK.md](docs/TESTER_FEEDBACK.md)
 
 ## What's new in v3.1: tester feedback
 

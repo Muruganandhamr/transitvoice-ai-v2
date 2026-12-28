@@ -1,6 +1,6 @@
 # Tester feedback, December 2026
 
-What testers reported and what changed. How many people tested, who they are and where is not recorded here yet.
+Ten daily commuters used the app while travelling, during their office commute. They raised 15 points. This is what they reported and what changed.
 
 | # | They said | What changed | Version |
 |---|---|---|---|
@@ -16,3 +16,14 @@ What testers reported and what changed. How many people tested, who they are and
 | 10 | 292 minutes to DLF at 11:45 pm | No trips with a long wait between rides; tomorrow's first ride instead. No live traffic | 3.1 |
 | 11 | Provide audio on and off | An audio on/off icon on the route card and the guided trip card; off is immediate and remembered | 3.2 |
 | 12 | The English and Tamil switch is confusing | EN and தமிழ் side by side, the one in use filled in | 3.2 |
+| 13 | Header: app name on the left, language (EN / தமிழ்) and a new settings icon on the right | Done, with the voice wave mark beside the name. The name is now TransitVoice | 3.2 |
+| 14 | The words "Audio on / off" aren't needed; an icon on the route details card is enough | One icon that shows on or off | 3.2 |
+| 15 | A global audio switch isn't needed; put it in the route details card | Moved from the top bar to the route card and the guided trip card | 3.2 |
+
+## Still open
+
+- Live traffic and live tracking (point 10): no open feed exists, so times are from the timetable.
+- Bus fares (point 4) are estimates from distance.
+- Stops missing from the source timetable (point 8) are still missing.
+- "Teynampet" in English (point 2) still needs a check with a real microphone.
+- None of the 15 points mentions trip guidance. Older riders, daily-wage workers and first-time smartphone users have not tested yet.
