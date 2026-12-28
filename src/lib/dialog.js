@@ -4,9 +4,11 @@
 // ctx = { net, index, nowMin, weekday }: the loaded network, its place index, the time now
 // (minutes since midnight) and the day (0 = Monday).
 import { detectMode, detectWhen, parseUtterance, findPlaces, isYes, isNo, norm, parseStopsAway, slotValue, sim } from './parser.js';
-import { resolve, directOptions, planTrip, lastDeparture, platformFor, stopsAwayTime, nearestArea, km, routeAt, routeExists, nearestOnRoute, withModeStops, metroFareNear, isEstimated, refName } from './network.js';
-import { R, POPULAR } from './reply.js';
+import { resolve, stopLabel, clock, DAY, directOptions, planTrip, lastDeparture, platformFor, stopsAwayTime, nearestArea, km, routeAt, routeExists, nearestOnRoute, withModeStops, metroFareNear, isEstimated, refName } from './network.js';
+import { R, POPULAR, option, lineId } from './reply.js';
 import { hasTamil, fromTamil } from './tamil.js';
+import { answerInfo, cannotAnswer } from './info.js';
+import { otherWays, ridesOf, costOf, longestWait, MAX_WAIT } from './ways.js';
 
 export const CONFIDENCE_MIN = 0.6; // speech engine confidence below this: repeat back, never guess
 const CATCHABLE = 3; // minutes a rider somewhere in an area needs to reach a stop
@@ -47,9 +49,16 @@ export function respond(state, { text, confidence = 1 }, ctx) {
   if (p.intent === 'help' && !p.matches.length) return ok({ ...state, pending: null }, R.help());
   // "Start" / "guide me" / "polaam": hand the trip on screen to the guide. With a place in it, it is a new question.
   if (START.test(t) && !p.matches.some(m => m.score >= MATCH_SURE) && !state.pending) return state.trip ? ok(state, { start: true }) : ask(state, 'destination', R.askDestination());
+  // Which stops, what hours, who rides free, or something it has no facts for.
+  if (!state.pending || state.pending.type === 'slot') {
+    const info = answerInfo(t, p, state, { ...ctx, resolve });
+    if (info) return ok(info.card ? { ...state, pending: null, last: null, trip: null, answer: null } : state, info);
+  }
   // "I missed it", "any other way?", "what about the metro?", "from Tambaram": about the trip on screen.
   const more = state.pending ? null : followUp(t, p, state, ctx);
   if (more) return more;
+  const no = state.pending ? null : cannotAnswer(t, p);
+  if (no) return ok(state, no);
   // Out of scope: say what this app covers instead of "I don't know a place called Weather".
   if (p.outside) return ok({ ...state, pending: null }, R.outside(p.outside));
   if (p.offTopic && state.pending?.type !== 'confirm' && state.pending?.type !== 'disambiguate') return ok({ ...state, pending: null }, R.offTopic());
@@ -297,7 +306,7 @@ function runQuery(state, ctx) {
   // "Evening" / "at 7 pm" / "tomorrow": search from that time instead of now.
   const now = when ? when.min : ctx.nowMin;
   const weekday = when?.tomorrow ? (ctx.weekday + 1) % 7 : ctx.weekday;
-  const opt = { when, weekday, estimated: m => isEstimated(net, m, weekday) };
+  const opt = { when, weekday, estimated: m => isEstimated(net, m, weekday), noStation: null };
 
   if (intent === 'remind') {
     if (!state.last) return ok(state, R.needRideFirst());
@@ -327,6 +336,11 @@ function runQuery(state, ctx) {
     }
   }
   const A = withModeStops(net, resolve(net, origin), mode), B = withModeStops(net, resolve(net, destination), mode);
+  // "Metro to Kasimedu": there is no metro there, at any hour. Say that, and name the nearest station.
+  if (B && (mode === 'metro' || mode === 'train') && !resolve(net, destination).stops.some(x => net.stops[x.g].mode === mode)) {
+    const s = net.stops.filter(x => x.mode === mode).map(x => ({ x, km: km(x, B) })).sort((a, b) => a.km - b.km)[0];
+    opt.noStation = { mode, name: stopLabel(net, s.x.i).replace(/ (Metro|station)$/, ''), km: s.km };
+  }
   if (!A) return ask({ ...state, slots: { ...state.slots, origin: null } }, 'origin', R.askOrigin());
   if (!B) return ask(state, 'destination', R.askDestination());
   if (A.ref === B.ref || km(A, B) < 0.25) return ask(state, 'destination', R.samePlace());
@@ -334,10 +348,15 @@ function runQuery(state, ctx) {
   // "I'm in Adyar" is an area, not a stop: a bus leaving within 3 minutes can't be caught from there.
   const T = Math.max(now + (when || A.kind === 'stop' ? 0 : CATCHABLE), after ?? 0);
 
-  const remember = (o, reply, trip = o) => ok({ ...state, last: o ? { pi: o.pi, i: o.i, dep: o.dep } : state.last, trip: tripOf(trip, when, ctx.nowMin) }, reply);
+  const remember = (o, reply, trip = o, ways = null) => (ways ? present(state, ctx, { main: o, ways, out: reply, now, when })
+    : ok({ ...state, last: o ? { pi: o.pi, i: o.i, dep: o.dep } : state.last, trip: tripOf(trip, when, ctx.nowMin) }, reply));
   const night = () => {
     const last = lastDeparture(net, A, B, weekday, { mode });
-    const first = directOptions(net, A, B, T, weekday, { avoid, mode, horizon: 1440 }).sort((a, b) => a.dep - b.dep)[0];
+    let first = directOptions(net, A, B, T, weekday, { avoid, mode, horizon: 1440 }).sort((a, b) => a.dep - b.dep)[0];
+    // The first way in the morning may need a change; it still beats "I couldn't find anything".
+    const dawn = T < 270 ? 270 : DAY + 270;
+    const early = first && first.dep < dawn + 90 ? null : planTrip(net, A, B, dawn, weekday, { avoid, horizon: 240 });
+    if (early && longestWait(early) <= MAX_WAIT && (!first || early.arr < first.arr)) first = { ...ridesOf(early)[0], changes: early.rides - 1 };
     if (!last && !first) return ok(state, R.notFound(B, mode));
     return ok(state, R.night(net, last, first, B, now, mode, opt));
   };
@@ -358,6 +377,14 @@ function runQuery(state, ctx) {
     return remember(hit.dep >= now ? hit : null, R.last(net, hit, A, B, now));
   }
 
+  // Puts an answer on screen with its fare, its stops and the other ways to go, so they can be compared.
+  const reply = w => (w.legs ? R.plan(net, w, B, now, null, opt) : R.next(net, w, [], A, B, now, null, opt));
+  const show = (main, out, direct = []) => {
+    let ways = otherWays(net, A, B, T, weekday, main, direct, { avoid });
+    if (mode && ridesOf(main).every(l => l.p.mode === mode)) ways = ways.filter(w => ridesOf(w).every(l => l.p.mode === mode)); // asked for one kind: only that kind
+    return present(state, ctx, { main, ways, out, now, when });
+  };
+
   // With a mode asked for, plan with that mode only first; another mode only if it has none.
   const viaPlan = () => {
     const own = mode && mode !== 'bus' ? planTrip(net, A, B, T, weekday, { avoid, mode }) : null;
@@ -365,38 +392,49 @@ function runQuery(state, ctx) {
     const slow = own && any && any.dep - now <= 120 ? slowerBy(own, any, now) : 0;
     const trip = own && own.dep - now <= 120 && !slow ? own : any || planTrip(net, A, B, T, weekday, { avoid });
     if (!trip || trip.dep - now > 120) return night();
-    return remember(trip.legs.find(l => l.mode !== 'walk'), R.plan(net, trip, B, now, mode, { ...opt, slowerBy: slow }), trip);
+    // Hours at a dark bus stop until the first morning bus is not a trip. Another way, or tomorrow.
+    if (longestWait(trip) > MAX_WAIT) {
+      const [better] = otherWays(net, A, B, T, weekday, trip, [], { avoid });
+      if (better) return show(better, reply(better));
+      if (T >= 20 * 60 || T < 270) return night();
+    }
+    return show(trip, R.plan(net, trip, B, now, mode, { ...opt, slowerBy: slow }));
   };
   if (intent === 'plan' && pref !== 'cheapest') return viaPlan();
 
   if (intent === 'route') {
     const all = directOptions(net, A, B, T, weekday, { avoid, horizon: 180 });
     const mine = all.find(o => o.p.label === state.slots.route);
-    if (mine) return remember(mine, R.next(net, mine, all.filter(o => o !== mine), A, B, now, null, opt));
+    if (mine) return show(mine, R.next(net, mine, all.filter(o => o !== mine), A, B, now, null, opt), all.filter(o => o !== mine));
     return ok(state, R.routeNotThere(net, state.slots.route, B, all[0], now));
   }
 
-  // "Cheapest way": metro fares are in the data; bus and train fares are not, so rank by the kind
-  // of ride (suburban train, then bus, then metro) and say that is what the pick is based on.
+  // "Cheapest way": by fare, then by arrival. Bus fares are an estimate (see lib/fares.js).
   if (pref === 'cheapest') {
     const all = directOptions(net, A, B, T, weekday, { avoid, horizon: 120 });
     const pool = mode ? all.filter(o => o.p.mode === mode) : all;
-    const rank = { train: 0, bus: 1, metro: 2 };
-    const pick = [...(pool.length ? pool : all)].sort((a, b) => rank[a.p.mode] - rank[b.p.mode] || a.arr - b.arr)[0];
-    if (pick) return remember(pick, R.cheapest(net, pick, all.filter(o => o !== pick), A, B, now, opt));
+    const cost = o => costOf(net, o)?.min ?? 999;
+    const pick = [...(pool.length ? pool : all)].sort((a, b) => cost(a) - cost(b) || a.arr - b.arr)[0];
+    if (pick) return show(pick, R.cheapest(net, pick, costOf(net, pick), A, B, now, opt), all.filter(o => o !== pick));
     return viaPlan();
   }
 
   if (intent === 'fare') {
     const all = directOptions(net, A, B, T, weekday, { avoid, horizon: 180 });
-    const pick = (mode && all.find(o => o.p.mode === mode)) || all.find(o => o.p.mode === 'metro') || all[0];
+    const own = mode && all.find(o => o.p.mode === mode);
+    const pick = own || all[0];
     // They asked what the metro costs. With no direct metro from here, price it from the nearest
     // station; don't switch to a bus and lose the question.
     if (mode === 'metro' && pick?.p.mode !== 'metro') {
       const near = metroFareNear(net, A, B);
       if (near) return ok({ ...state, last: null, trip: null }, R.fareNear(net, near, B));
     }
-    if (pick) return remember(pick, R.fare(net, pick, B, now, mode));
+    if (pick) return show(pick, R.fare(net, pick, costOf(net, pick), B, now, mode), all.filter(o => o !== pick));
+    // No direct ride now. A fare doesn't depend on the hour, so price a daytime trip if nothing runs.
+    const live = planTrip(net, A, B, T, weekday, { avoid });
+    if (live && live.dep - now <= 120 && longestWait(live) <= MAX_WAIT) return show(live, R.farePlan(net, live, costOf(net, live), B, now, opt));
+    const day = directOptions(net, A, B, 600, 0, {})[0] || planTrip(net, A, B, 600, 0, {});
+    if (day) return ok({ ...state, last: null, trip: null }, R.fareOnly(net, day, costOf(net, day), B));
     return viaPlan();
   }
 
@@ -405,7 +443,16 @@ function runQuery(state, ctx) {
   const mine = mode ? opts.filter(o => o.p.mode === mode) : opts;
   if (mine.length) {
     // Asked for a mode: show only that mode, with its other routes as alternatives.
-    return remember(mine[0], R.next(net, mine[0], mine.slice(1), A, B, now, mode, opt));
+    // One direct bus an hour away, when two buses would get you there sooner: lead with the sooner one.
+    if (!mode && !when && mine[0].dep - T > 25) {
+      const trip = planTrip(net, A, B, T, weekday, { avoid });
+      if (trip && trip.rides > 1 && mine[0].arr - trip.arr > 15 && longestWait(trip) <= MAX_WAIT) {
+        const out = R.plan(net, trip, B, now, null, opt);
+        const than = `Sooner than waiting for ${mine[0].p.mode === 'bus' ? `bus ${mine[0].p.label}` : `the ${lineId(net, mine[0].p)} ${mine[0].p.mode}`}`;
+        return show(trip, { ...out, card: { ...out.card, note: [than, out.card.note].filter(Boolean).join(' · ') } }, mine);
+      }
+    }
+    return show(mine[0], R.next(net, mine[0], mine.slice(1), A, B, now, mode, opt), mine.slice(1));
   }
   if (mode && mode !== 'bus') {
     // No direct metro/train: a metro/train trip with a change beats switching to a bus.
@@ -413,17 +460,78 @@ function runQuery(state, ctx) {
     if (own && own.dep - now <= 120) {
       // A direct ride of another mode (usually a bus) that is much faster wins, and says so.
       const slow = opts.length ? slowerBy(own, opts[0], now) : 0;
-      if (slow) return remember(opts[0], R.next(net, opts[0], opts.slice(1), A, B, now, mode, { ...opt, slowerBy: slow }));
+      if (slow) return remember(opts[0], R.next(net, opts[0], opts.slice(1), A, B, now, mode, { ...opt, slowerBy: slow }), opts[0], opts.slice(1, 3));
       if (!opts.length) {
         const any = planTrip(net, A, B, T, weekday, { avoid });
         const slow2 = any && any.dep - now <= 120 ? slowerBy(own, any, now) : 0;
-        if (slow2) return remember(any.legs.find(l => l.mode !== 'walk'), R.plan(net, any, B, now, mode, { ...opt, slowerBy: slow2 }), any);
+        if (slow2) return remember(any, R.plan(net, any, B, now, mode, { ...opt, slowerBy: slow2 }), any, []);
       }
-      return remember(own.legs.find(l => l.mode !== 'walk'), R.plan(net, own, B, now, mode, opt), own);
+      return show(own, R.plan(net, own, B, now, mode, opt));
+    }
+    // Metro, then a suburban train (Anna Nagar to Thirumayilai): still the kind of trip they asked for.
+    const rail = planTrip(net, A, B, T, weekday, { avoid, mode: ['metro', 'train'] });
+    if (rail && rail.dep - now <= 60 && longestWait(rail) <= MAX_WAIT && ridesOf(rail).some(l => l.p.mode === mode)) {
+      const soonest = Math.min(opts.length ? Math.min(...opts.map(o => o.arr)) : Infinity, planTrip(net, A, B, T, weekday, { avoid })?.arr ?? Infinity);
+      if (rail.arr - soonest <= 40) return show(rail, R.plan(net, rail, B, now, mode, opt));
     }
   }
   if (!opts.length) return viaPlan();
-  return remember(opts[0], R.next(net, opts[0], opts.slice(1), A, B, now, mode, opt));
+  if (opts[0].dep - T > 25 && !when) {
+    const trip = planTrip(net, A, B, T, weekday, { avoid });
+    if (trip && opts[0].arr - trip.arr > 15 && longestWait(trip) <= MAX_WAIT) return viaPlan();
+  }
+  return remember(opts[0], R.next(net, opts[0], opts.slice(1), A, B, now, mode, opt), opts[0], opts.slice(1, 3));
+}
+
+// One answer plus its alternatives, each with arrival, total time and fare. The quickest and the
+// cheapest are marked when they aren't the same one.
+function present(state, ctx, { main, ways, out, now, when }) {
+  const { net } = ctx, card0 = out.card;
+  const all = [main, ...ways].map(w => ({ w, cost: costOf(net, w) }));
+  const quick = Math.min(...all.map(x => x.w.arr)), low = Math.min(...all.map(x => x.cost?.min ?? Infinity));
+  const quickest = all.find(x => x.w.arr === quick);
+  const tag = x => (all.length < 2 ? null : x === quickest ? 'fastest' : x.cost?.min === low && low < (quickest.cost?.min ?? Infinity) ? 'cheapest' : null);
+  // Asked about later ("tomorrow at 7"): the trip itself, not the hours until then.
+  const total = w => Math.round(when ? w.arr - w.dep : w.arr - now);
+  const rides = w => ridesOf(w).map(l => ({ pi: l.pi, i: l.i, j: l.j, dep: l.dep }));
+  const options = all.slice(1).map((x, k) => ({ ...option(net, { ...ridesOf(x.w)[0], arr: x.w.arr }, now, main), n: k + 1, tag: tag(x), cost: x.cost,
+    later: Math.max(0, Math.round(x.w.arr - main.arr)), total: total(x.w), arriveAt: clock(x.w.arr), at: when ? clock(x.w.dep) : null,
+    legs: ridesOf(x.w).map(l => ({ mode: l.p.mode, id: lineId(net, l.p) })) }));
+  const first = ridesOf(main)[0];
+  // Worth hearing, not just seeing: a cheaper way exists.
+  const cheap = options.find(o => o.tag === 'cheapest');
+  if (cheap && !when && !card0.pref) {
+    const names = cheap.legs.map(l => (l.mode === 'bus' ? `bus ${l.id}` : `the ${l.id} ${l.mode}`)).join(', then ');
+    const line = `${out.speech} Cheapest is ${names}, about ₹${cheap.cost.min}.`;
+    if (line.length < 200) out = { ...out, speech: line, ta: `${out.ta} குறைந்த கட்டணம்: ${cheap.legs.map(l => l.id).join(', ')}, சுமார் ₹${cheap.cost.min}.` };
+  }
+  const card = { ...out.card, options, asked: state.slots.intent === 'fare' ? 'fare' : null, tag: tag(all[0]), cost: all[0].cost, rides: rides(main), total: total(main) };
+  return ok({ ...state, last: { pi: first.pi, i: first.i, dep: first.dep }, trip: tripOf(main, when, ctx.nowMin), ways: { main, ways } }, { ...out, card });
+}
+
+// The person tapped one of the other ways: make it the answer and keep the rest to compare.
+export function chooseWay(state, n, ctx) {
+  const { main, ways } = state.ways || {};
+  const pick = ways?.[n - 1];
+  if (!pick) return null;
+  const { net } = ctx, { when, origin, destination } = state.slots;
+  const now = when ? when.min : ctx.nowMin, weekday = when?.tomorrow ? (ctx.weekday + 1) % 7 : ctx.weekday;
+  const A = resolve(net, origin), B = resolve(net, destination);
+  const opt = { when, weekday, estimated: m => isEstimated(net, m, weekday) };
+  const said = pick.legs ? R.plan(net, pick, B, now, null, opt) : R.next(net, pick, [], A, B, now, null, opt);
+  const res = present(state, ctx, { main: pick, ways: [main, ...ways.filter(w => w !== pick)], out: said, now, when });
+  const u = understood(res.state.slots, ctx);
+  return { state: { ...res.state, answer: answerOf(res.state, res.reply, ctx), said: { speech: said.speech, ta: said.ta } }, reply: u ? { ...res.reply, understood: u } : res.reply };
+}
+
+// Speech engines offer several guesses. If the best-scored one has no place we know ("bus to ten unpaid")
+// and another does ("bus to Teynampet"), the one with a real place is what was said.
+export function bestHearing(texts, index) {
+  const sure = x => parseUtterance(norm(hasTamil(x) ? fromTamil(x) : x), index, null, { tamil: hasTamil(x) });
+  const [first, ...rest] = texts.filter(Boolean);
+  const p = first && sure(first);
+  if (!first || p.matches.some(m => m.score >= MATCH_SURE) || p.route || !p.unknown) return first;
+  return rest.find(x => sure(x).matches.some(m => m.score >= MATCH_SURE)) || first;
 }
 
 // A train or metro trip that needs a change can take far longer than the bus that goes straight

@@ -20,13 +20,29 @@ Without Docker:
 ```bash
 npm install
 npm run dev      # http://localhost:3000
-npm test         # 97 tests on the real Chennai network
+npm test         # 111 tests on the real Chennai network
 npm run eval     # 65 off-script questions; prints how many it answers
 npm run eval:ta  # 35 questions in Tamil script
 ```
 
 Demo link with a fixed morning time, a set stop, fast reminders and the AI panel:
 `http://localhost:3000/?time=08:30&day=wed&near=adyar-depot&demo=1&present=1`
+
+## What's new in v3.1: tester feedback
+
+- **Compare ways to go.** Every trip shows up to three other ways with total time, arrival and fare, and marks the fastest and the
+  cheapest. Tap one to make it the answer. "Anna Nagar to Thirumayilai" now offers metro to Central, a walk to Park Town, and the train:
+  the data had no walking link between those two stations, so that change could never be found.
+- **Fares for buses and trains,** and for trips with changes. Bus fares are **estimates**: MTC charges by stage and stages are not in the
+  open data, so the app counts one stage per 2 km against [MTC's fare table](https://mtcbus.tn.gov.in/Home/fares) and shows ordinary to deluxe.
+- **Late at night** a trip with a wait of over 45 minutes between rides is never offered ("292 minutes to DLF" was four hours at a bus
+  stop). It gives tomorrow's first ride instead.
+- **Questions that aren't routes:** first and last times by day, which stops a route serves, who travels free. For lifts, crowding, AC buses and
+  passes it says it has no facts.
+- **All stops** of every ride, with times and your part marked, and the train's number.
+- **No metro there?** "Metro to Kasimedu" says Kasimedu has no metro station and names the nearest one, with the distance.
+- **Names:** Teynampet as English speech engines write it, Thambi Chetty for Thambu Chetty Street, stops named with initials. If the
+  first guess from the speech engine has no known place, the other guesses are tried.
 
 ## Fixed in v3.0.1
 
@@ -145,7 +161,7 @@ See `docs/DESIGN_DECISIONS.md` for the reasoning and `docs/FINALE_DEMO.md` for t
 | "Next bus to Xyzapuram" | "I don't know a place called Xyzapuram yet." |
 | "No, I said Guindy" | Throws away the last answer and re-runs |
 | "21G eppo varum?" / "Bus 19 to T. Nagar" | Next 21G near you, each direction; or that bus to that place |
-| "Metro ticket price to Airport" | Metro fare from the CMRL fare table; for buses it says it has no fares yet |
+| "Metro ticket price to Airport" | Metro fare from the CMRL fare table; for buses and trains, an estimate from their fare rules |
 | "tea nagar bus" / "IIT" / "OMR" / "ECR" | Speech-to-text spellings, short forms and corridors are understood |
 
 Demo helpers (URL parameters): `?time=08:30` pretends it is 8:30 am; `?day=wed` uses Wednesday's
@@ -195,7 +211,7 @@ The built file is committed, so `docker compose up` and the Vercel deploy need n
 
 - **Mode words are obeyed.** "metro to X" or "train to X" answers with that mode only, alternatives included. A metro or train trip with one change is preferred over switching to a bus. A place with no station of that mode gets the nearest stations within walking distance.
 - **Sunday metro.** The source timetable has no Sunday metro trips, but the metro runs. Saturday's timetable is used for the missing day, and the board says the times are estimated.
-- **"Cheapest"** changes the pick. Metro fares come from the data. Bus and train fares are not in the data, so the pick is ranked by kind of ride (train, then bus, then metro), and the board says so.
+- **"Cheapest"** changes the pick, by fare. Metro fares come from CMRL's table, train fares from distance slabs, bus fares are estimated from distance.
 - **Time words.** "Evening", "at 7 pm" and "tomorrow morning" search from that time, and the answer gives clock times.
 - **Scope replies.** A city outside Chennai ("bus to Bangalore") and off-topic questions ("weather") get a clear reply, not "I don't know a place called…". "Chennai" on its own is never treated as a stop.
 - **Readback line.** "Looking for: Metro · Chennai Central → Guindy · this evening · cheapest" sits above every answer. The From pill fills in from the conversation, but only stops picked in the From sheet are remembered for the next visit.
@@ -219,7 +235,7 @@ The UI is minimalist Material 3: generated light and dark colour tokens (`npm ru
   trains run, not each train, so exact minutes can differ by a train or two. Minutes between stations come
   from the older feed; on the Yellow Line they are estimated from distance. Public holidays are not known,
   so the Sunday/holiday timetable is used on Sundays only. Update `data/metro.json` when CMRL publishes a new sheet.
-- Bus fares are not in the data; metro fares come from CMRL's 2021 fare table, and new stations
+- Bus fares are estimates from distance (2 km a stage, 2018 fare table) and leave out AC buses. Metro fares come from CMRL's 2021 fare table, and new stations
   (Yellow Line, Wimco Nagar Depot, Theradi) have no fare yet.
 - Tamil speech uses the browser's Tamil recogniser (best in Chrome). It has been checked on typed Tamil
   sentences; accuracy with real voices, accents and street noise still needs testing with people.

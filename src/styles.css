@@ -37,17 +37,17 @@ h1, h2, h3, p { margin: 0; }
 
 /* State layers (M3): hover 8%, pressed 12% of the content colour */
 .state { position: relative; overflow: hidden; }
-.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard {
+.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .other {
   position: relative; overflow: hidden; transition: background-color .15s ease;
 }
-:is(.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .mic)::after {
+:is(.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .other, .mic)::after {
   content: ''; position: absolute; inset: 0; background: currentColor; opacity: 0; transition: opacity .15s ease; pointer-events: none; border-radius: inherit;
 }
 /* Hover only on devices that really hover: on phones a tapped button would otherwise stay shaded. */
 @media (hover: hover) {
-  :is(.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .mic):hover::after { opacity: .08; }
+  :is(.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .other, .mic):hover::after { opacity: .08; }
 }
-:is(.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .mic):active::after { opacity: .12; }
+:is(.chip, .example, .recent, .choice, .nav-stops li button, .btn, .wide-btn, .dock-side, .icon-btn, .origin-pill, .understood, .result, .seg-row button, .board-replay, .heard, .other, .mic):active::after { opacity: .12; }
 
 /* Layout */
 .shell { min-height: 100vh; display: flex; justify-content: center; }
@@ -79,7 +79,7 @@ h1, h2, h3, p { margin: 0; }
 .home { padding-top: 28px; }
 .home h1 { font-size: var(--headline-m); line-height: 1.2; font-weight: 700; letter-spacing: 0; max-width: 14ch; }
 .lede { margin-top: 8px; color: var(--c2); font-size: var(--body-l); line-height: 1.5; max-width: 32ch; }
-.examples-title, .recents h2, .fallback h2, .others summary.label {
+.examples-title, .recents h2, .fallback h2 {
   font-size: var(--label-l); font-weight: 700; color: var(--c2); margin: 28px 0 10px;
 }
 .examples { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -139,7 +139,7 @@ h1, h2, h3, p { margin: 0; }
 .board:focus-visible { outline: 3px solid var(--md-sys-color-primary); outline-offset: 2px; }
 .board-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 40px; }
 .board-dest { font-size: var(--title-m); font-weight: 700; text-align: right; }
-.board-kicker { font-size: var(--label-l); color: var(--c2); font-weight: 700; }
+.board-kicker { white-space: nowrap; font-size: var(--label-l); color: var(--c2); font-weight: 700; }
 .board-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin: 14px 0 6px; }
 .board-route { font-size: var(--display-m); line-height: 1; font-weight: 700; color: var(--md-sys-color-primary); white-space: nowrap; letter-spacing: -.01em; }
 .board-bus .board-route { color: var(--md-custom-bus); }
@@ -204,20 +204,47 @@ html:lang(ta) .board-min small { font-size: .32em; }
 .btn.ghost { background: transparent; border: 1px solid var(--md-sys-color-outline); color: var(--md-sys-color-primary); }
 .btn .icon { width: 18px; height: 18px; }
 
-/* Other ways: list */
+/* Other ways: one tappable row each, cost on the right so prices line up for comparing */
 .others { margin-top: 4px; }
-.others summary {
-  min-height: 48px; display: flex; align-items: center; gap: 4px; cursor: pointer; list-style: none;
-  font-size: var(--label-l); font-weight: 700; color: var(--md-sys-color-primary);
+.others h2 { font-size: var(--title-m); margin: 12px 0 8px; }
+.other {
+  display: flex; flex-direction: column; gap: 4px; width: 100%; min-height: 64px; padding: 12px 16px; margin-bottom: 8px; text-align: left;
+  border: 1px solid var(--line); border-radius: var(--shape-m); background: var(--md-sys-color-surface-container-low); color: var(--c); font-size: var(--body-m);
 }
-.others summary::-webkit-details-marker { display: none; }
-.others summary::after { content: ''; width: .5em; height: .5em; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translate(-2px, -2px); margin-left: 6px; }
-.others[open] summary::after { transform: rotate(-135deg); }
-.other { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 0; border-top: 1px solid var(--line); font-size: var(--body-m); }
-.other .mode-3d { width: 1.8em; height: 1.8em; }
+.other-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.other-legs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.other-leg { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.other-sep { color: var(--c2); }
+.other .mode-3d { width: 1.6em; height: 1.6em; }
 .other b { font-size: var(--title-m); }
-/* When and where on two lines, so a long train name never squeezes them into a column of words. */
-.other-when { display: flex; flex-direction: column; min-width: 0; margin-left: auto; text-align: right; }
+.other-cost { white-space: nowrap; }
+.other-when { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.tag { display: inline-block; padding: 2px 8px; border-radius: var(--shape-s); background: var(--md-sys-color-tertiary-container); color: var(--md-sys-color-on-tertiary-container); font-size: var(--label-m); font-weight: 700; white-space: nowrap; }
+.board-cost { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 10px; font-size: var(--body-l); }
+.board-cost b { font-size: var(--title-l); }
+.board-cost-lead b { order: -1; font-size: var(--display-m); line-height: 1.1; }
+.fare-foot { font-size: var(--label-m); color: var(--c2); line-height: 1.4; }
+
+/* Every stop of a ride */
+.stops { border-top: 1px solid var(--line); }
+.stops summary { min-height: 56px; padding: 8px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none; }
+.stops summary::-webkit-details-marker { display: none; }
+.stops summary::after { content: ''; flex: none; width: .5em; height: .5em; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin: 0 6px 4px 0; }
+.stops[open] summary::after { transform: rotate(-135deg); }
+.stops-head { display: flex; flex-direction: column; min-width: 0; font-size: var(--body-m); line-height: 1.4; }
+.stops-head b { color: var(--md-sys-color-primary); }
+.stops ol { list-style: none; margin: 0; padding: 0 0 12px; max-height: 60vh; overflow: auto; }
+.stops li { position: relative; display: flex; justify-content: space-between; gap: 12px; padding: 8px 0 8px 24px; font-size: var(--body-m); color: var(--c2); }
+.stops li::before { content: ''; position: absolute; left: 5px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.stops li::after { content: ''; position: absolute; left: 1px; top: calc(50% - 5px); width: 10px; height: 10px; border-radius: 50%; background: var(--md-sys-color-surface); border: 2px solid var(--md-sys-color-outline); }
+.stops li:first-child::before { top: 50%; }
+.stops li:last-child::before { bottom: 50%; }
+.stops li.mine { color: var(--c); font-weight: 700; }
+.stops li.mine::before { background: var(--md-sys-color-primary); }
+.stops li.mine::after { border-color: var(--md-sys-color-primary); }
+.stops li.end::after { background: var(--md-sys-color-primary); }
+.stop-name { display: flex; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+.stop-time { white-space: nowrap; }
 
 /* Choices (did you mean / which one) */
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

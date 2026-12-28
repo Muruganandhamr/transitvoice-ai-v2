@@ -897,7 +897,18 @@
    "kind": "area",
    "aliases": [
     "thenampet",
-    "thenampettai"
+    "thenampettai",
+    "tenampet",
+    "teenampet",
+    "tinampet",
+    "dinapet",
+    "dynampet",
+    "daynampet",
+    "tenant pet",
+    "ten am pet",
+    "tana pet",
+    "ten and pet",
+    "ten unpaid"
    ],
    "anchors": [
     "Teynampet"
@@ -2189,6 +2200,24 @@
     "D.L.F."
    ],
    "radius": 0.5
+  },
+  {
+   "name": "Thambu Chetty Street",
+   "ta": "தம்பு செட்டி தெரு",
+   "kind": "landmark",
+   "aliases": [
+    "thambi chetty street",
+    "thambi chetty",
+    "thambu chetty",
+    "tambu chetty",
+    "tambi chetty",
+    "thambu chetti",
+    "thambi chetti"
+   ],
+   "anchors": [
+    "Thambu Chetty Street"
+   ],
+   "radius": 0.15
   }
  ]
 }

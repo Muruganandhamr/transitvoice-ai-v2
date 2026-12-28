@@ -17,8 +17,8 @@ export const minutesOf = (d = new Date()) => { const x = inIndia(d); return x.ge
 export function loadNetwork(json) {
   const stops = json.stops.map(([id, name, lat, lng, mode, full], i) => ({ i, id, name, lat, lng, mode, full: full || name }));
   const patterns = json.patterns.map(p => {
-    const [label, mode] = json.routes[p.r];
-    return { ...p, label, mode, svc: Array.isArray(p.v) ? p.v : null, svc0: Array.isArray(p.v) ? null : p.v };
+    const [label, mode, num] = json.routes[p.r]; // num: a suburban train's own number
+    return { ...p, label, mode, num: num ?? null, svc: Array.isArray(p.v) ? p.v : null, svc0: Array.isArray(p.v) ? null : p.v };
   });
   const stopPats = stops.map(() => []);
   patterns.forEach((p, pi) => p.s.forEach((g, i) => { if (i < p.s.length - 1) stopPats[g].push(pi, i); }));
@@ -272,7 +272,7 @@ export function planTrip(net, from, to, T, weekday, { maxRides = 3, horizon = 30
       const sp = net.stopPats[g];
       for (let q = 0; q < sp.length; q += 2) {
         const pi = sp[q], i = sp[q + 1];
-        if (mode && net.patterns[pi].mode !== mode) continue; // "metro to X": metro rides only
+        if (mode && !mode.includes(net.patterns[pi].mode)) continue; // "metro to X": metro rides only. A list allows several kinds
         if (avoid?.includes(`${net.patterns[pi].mode}:${net.patterns[pi].label}`)) continue;
         if (!queue.has(pi) || i < queue.get(pi)) queue.set(pi, i);
       }

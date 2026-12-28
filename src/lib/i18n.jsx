@@ -51,7 +51,7 @@ const en = {
   readAloud: 'Read answers aloud', crashed: 'Something went wrong', updated: d => `Timetable updated ${d}. Live tracking: not available.`, answer: 'Answer', hearAgain: 'Hear the answer again',
   toPlace: p => `to ${p}`,
   youCanAsk: 'You can ask',
-  helpList: ['“When is the next bus to T. Nagar?”', '“How do I go to Velachery?”', '“Which platform for the train to Tambaram?”', '“Next metro to Airport”', '“When is the last bus to Avadi?”', '“Koyambedu bus eppo varum?”'],
+  helpList: ['“When is the next bus to T. Nagar?”', '“How do I go to Velachery?”', '“Which platform for the train to Tambaram?”', '“Next metro to Airport”', '“When is the last bus to Avadi?”', '“How much is the bus to Guindy?”', '“Which stops does 47A go to?”', '“Koyambedu bus eppo varum?”'],
   helpHint: 'Say an area, a stop or a landmark anywhere in Chennai.',
   nothingTo: p => `Nothing goes to ${p} soon`, nothingTry: p => `Try a nearby area, or ask “how do I go to ${p}”.`,
   notRunning: 'Not running now', firstMode: (m, tomorrow) => `First ${m.toLowerCase()} ${tomorrow ? 'tomorrow' : 'this morning'}`,
@@ -70,6 +70,11 @@ const en = {
   nextAt: t => `Next one at ${t}`, nextIn: m => `Next one in ${m} min`, aboutFare: f => `About ₹${f}`,
   fareWord: 'one way', fareFrom: s => <>From <b>{s}</b></>, nearestMetro: k => `Your nearest metro station, about ${k} km away`, fareNote: 'From the CMRL fare table. It may have changed.',
   note: n => n,
+  tag: { fastest: 'Fastest', cheapest: 'Cheapest' }, totalMin: m => `${m} min in all`, arrives: a => `arrives ${a}`,
+  allStops: (n, mode) => `All ${n} ${mode === 'bus' ? 'stops' : 'stations'}`, stopCount: (n, mode) => `${n} ${mode === 'bus' ? 'stops' : 'stations'}`,
+  trainNo: n => `Train ${n}`, stopOn: 'Get on', stopOff: 'Get off', firstLast: (a, b) => `First ${a} · last ${b}`,
+  noStation: (m, to) => `${to} has no ${m.toLowerCase()} station`,
+  fareFoot: bus => (bus ? 'Bus fares are estimates from the distance: ordinary to deluxe. Women ride free, except on AC buses.' : 'Fares may have changed. Check at the counter.'),
   // Sheets
   iSpeak: 'Language', textSize: 'Text size', large: 'Large', xl: 'Extra large', speed: 'Speaking speed', normal: 'Normal', slow: 'Slow',
   showHow: 'Show how it understood me', off: 'Off', on: 'On',
@@ -82,7 +87,7 @@ const en = {
 
 const MODE_TA = { bus: 'பேருந்து', train: 'ரயில்', metro: 'மெட்ரோ', walk: 'நடை' };
 const LINE_TA = { Blue: 'நீலம்', Green: 'பச்சை', Yellow: 'மஞ்சள்', 'Green–Blue': 'பச்சை–நீலம்' };
-const NOTE_TA = { Cheapest: 'குறைந்த கட்டணம்', 'Usually cheapest': 'பொதுவாக குறைந்த கட்டணம்', 'No direct bus': 'நேரடி பேருந்து இல்லை',
+const NOTE_TA = { Cheapest: 'குறைந்த கட்டணம்', 'Usually cheapest': 'பொதுவாக குறைந்த கட்டணம்', 'No direct bus': 'நேரடி பேருந்து இல்லை', 'No metro station there': 'அங்கு மெட்ரோ நிலையம் இல்லை', 'No train station there': 'அங்கு ரயில் நிலையம் இல்லை',
   'No direct train': 'நேரடி ரயில் இல்லை', 'No direct metro': 'நேரடி மெட்ரோ இல்லை',
   'Faster than the train': 'ரயிலை விட வேகம்', 'Faster than the metro': 'மெட்ரோவை விட வேகம்' };
 
@@ -149,6 +154,11 @@ const ta = {
   nextAt: t => `அடுத்தது ${t}`, nextIn: m => `அடுத்தது ${m} நிமி`, aboutFare: f => `₹${f}`,
   fareWord: 'சுமார்', fareFrom: s => <>இங்கிருந்து: <b>{s}</b></>, nearestMetro: k => `அருகிலுள்ள மெட்ரோ நிலையம், சுமார் ${k} கிமீ`, fareNote: 'CMRL கட்டணப் பட்டியல். மாறியிருக்கலாம்.',
   note: n => n.split(' · ').map(x => NOTE_TA[x] || x.replace(/^Estimated (\w+ )?times$/, 'மதிப்பீட்டு நேரங்கள்')).join(' · '),
+  tag: { fastest: 'வேகமானது', cheapest: 'குறைந்த கட்டணம்' }, totalMin: m => `மொத்தம் ${m} நிமி`, arrives: a => `சேரும் ${a}`,
+  allStops: (n, mode) => `எல்லா ${n} ${mode === 'bus' ? 'நிறுத்தங்கள்' : 'நிலையங்கள்'}`, stopCount: (n, mode) => `${n} ${mode === 'bus' ? 'நிறுத்தங்கள்' : 'நிலையங்கள்'}`,
+  trainNo: n => `ரயில் ${n}`, stopOn: 'ஏறு', stopOff: 'இறங்கு', firstLast: (a, b) => `முதல் ${a} · கடைசி ${b}`,
+  noStation: (m, to) => `${to}: ${m} நிலையம் இல்லை`,
+  fareFoot: bus => (bus ? 'பேருந்து கட்டணம் மதிப்பீடு (சாதாரண – டீலக்ஸ்). ஏசி தவிர பெண்களுக்கு இலவசம்.' : 'கட்டணம் மாறியிருக்கலாம்.'),
   iSpeak: 'மொழி', textSize: 'எழுத்து', large: 'பெரிது', xl: 'மிகப்பெரிது', speed: 'வேகம்', normal: 'சாதாரணம்', slow: 'மெதுவாக',
   showHow: 'விளக்கம் காட்டு', off: 'வேண்டாம்', on: 'ஆம்',
   credit: (url, lic) => <>அட்டவணை நேரங்கள், நேரடி அல்ல. <a href={url} target="_blank" rel="noreferrer">ChennaiGTFS</a> ({lic}), CMRL.</>,

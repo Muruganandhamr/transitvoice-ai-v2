@@ -1,5 +1,6 @@
 import React, { forwardRef } from 'react';
 import { roundMin } from '../lib/reply.js';
+import { fareText } from '../lib/fares.js';
 import { strings } from '../lib/i18n.jsx';
 import Icon, { ModeIcon3D } from './Icon.jsx';
 
@@ -39,6 +40,14 @@ function RouteId({ mode, id, t, pn }) {
 
 // The clock time next to the countdown, so nobody mistakes a countdown for live tracking.
 const When = ({ card, t }) => (card.depAt ? <p className="board-sub board-when">{t.schedAt(card.depAt, card.arriveAt)}</p> : null);
+// Time and money for the whole trip, on one line, in the same form as the other ways below it.
+const Cost = ({ card, elapsed, t }) => (card.cost || card.tag ? (
+  <p className={`board-cost${card.asked === 'fare' ? ' board-cost-lead' : ''}`}>
+    {card.kind !== 'plan' && card.total ? <span>{t.totalMin(Math.max(1, roundMin(card.total - (card.at ? 0 : elapsed))))}</span> : null}
+    {card.cost && <b>{fareText(card.cost)}</b>}
+    {card.tag && <span className="tag">{t.tag[card.tag]}</span>}
+  </p>
+) : null);
 const Sched = ({ t, stale }) => <p className="board-sched">{stale ? t.stale(stale) : t.sched}</p>;
 
 // The board is plain content, so screen readers read the route, time and stop. Tapping anywhere on
@@ -78,6 +87,16 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, sta
     </Board>
   );
 
+  if (card.kind === 'line') return (
+    <Board ref={ref} className={`board board-${card.mode}`} onReplay={onReplay} t={t}>
+      <div className="board-top"><ModeTag mode={card.mode} t={t} /><span className="board-dest">{t.stopCount(card.count, card.mode)}</span></div>
+      <div className="board-main"><RouteId mode={card.mode} id={card.id} t={t} pn={pn} /></div>
+      <p className="board-sub"><b>{pn(card.from)}</b> – <b>{pn(card.to)}</b></p>
+      {card.first && <p className="board-sub dim">{t.firstLast(card.first, card.last)}</p>}
+      <Sched t={t} stale={stale} />
+    </Board>
+  );
+
   if (card.kind === 'night') return (
     <Board ref={ref} className="board board-none" onReplay={onReplay} t={t}>
       <div className="board-top"><span className="board-kicker">{t.notRunning}</span>{dest}</div>
@@ -113,10 +132,10 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, sta
   if (card.kind === 'fare') return (
     <Board ref={ref} className={`board board-${card.mode}`} onReplay={onReplay} t={t}>
       <div className="board-top"><ModeTag mode={card.mode} t={t} />{dest}</div>
-      <div className="board-main"><span className="board-min">₹{card.fare}<small> {t.fareWord}</small></span></div>
+      <div className="board-main"><span className="board-min">{fareText(card.cost)}<small> {t.fareWord}</small></span></div>
       <p className="board-sub clip" title={card.from}>{t.fareFrom(pn(card.from))}</p>
-      <p className="board-sub dim">{t.nearestMetro(card.km)}</p>
-      <p className="board-sched">{t.fareNote}</p>
+      {card.km ? <p className="board-sub dim">{t.nearestMetro(card.km)}</p> : null}
+      <p className="board-sched">{card.mode === 'metro' && !card.changes ? t.fareNote : t.fareFoot(true)}</p>
     </Board>
   );
 
@@ -127,11 +146,14 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, sta
         <span className="board-kicker">{t.changes(card.changes)}</span>
         {dest}
       </div>
+      {/* They asked the price, so the price comes first. */}
+      {card.asked === 'fare' && <Cost card={card} elapsed={elapsed} t={t} />}
       <div className="board-main">
         <span className="board-min">{roundMin(card.at ? card.total : card.total - elapsed)}<small> {t.minTrip}</small></span>
       </div>
       <p className="board-sub">{card.at ? t.leavesAt(card.at) : card.wait - elapsed < GONE ? t.gone : t.leavesAbout(Math.max(1, Math.round(left(card.wait, elapsed))))}</p>
       <When card={card} t={t} />
+      {card.asked !== 'fare' && <Cost card={card} elapsed={elapsed} t={t} />}
       <ol className="legs">
         {card.legs.map((l, i) => {
           const first = i === card.legs.findIndex(x => x.mode !== 'walk');
@@ -161,12 +183,14 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, sta
     <Board ref={ref} className={`board board-${card.mode}`} onReplay={onReplay} t={t}>
       {card.switched && <p className="board-note">{card.faster
         ? t.fasterThan(t.mode[card.mode], t.mode[card.switched] || card.switched, card.faster)
-        : t.noDirect(t.mode[card.switched] || card.switched)}</p>}
+        : card.noStation ? t.noStation(t.mode[card.switched], to) : t.noDirect(t.mode[card.switched] || card.switched)}</p>}
       {card.note && <p className="board-note">{t.note(card.note)}</p>}
       <div className="board-top">
         <ModeTag mode={card.mode} t={t} />
         {dest}
       </div>
+      {/* They asked the price, so the price comes first. */}
+      {card.asked === 'fare' && <Cost card={card} elapsed={elapsed} t={t} />}
       <div className="board-main">
         <RouteId mode={card.mode} id={card.id} t={t} pn={pn} />
         {card.at ? <span className="board-min board-time">{card.at}</span> : <Minutes value={card.wait - elapsed} t={t} />}
@@ -182,9 +206,8 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, sta
           {card.towards && card.mode !== 'train' && <p className="board-sub dim clip" title={card.towards}>{t.goingTowards(pn(card.towards))}</p>}
         </>
       )}
-      <p className="board-sub dim">
-        {next}{card.fare != null ? `${next ? ' · ' : ''}${t.aboutFare(card.fare)}` : ''}
-      </p>
+      {next && <p className="board-sub dim">{next}</p>}
+      {card.asked !== 'fare' && <Cost card={card} elapsed={elapsed} t={t} />}
       <Sched t={t} stale={stale} />
     </Board>
   );

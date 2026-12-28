@@ -100,6 +100,16 @@ export function buildPlaceIndex(net) {
     if (s.mode === 'metro') { const bare = s.name.replace(/\s*metro$/i, ''); names.push(`${bare} metro station`, bare); }
     entries.push({ ref: `s:${s.id}`, g: s.i, kind: 'stop', mode: s.mode, name: s.name, full: s.full, lat: s.lat, lng: s.lng, names });
   }
+  // "Thambu Chetty" for Thambu Chetty Street: people drop the last word. Only when nothing else is called that.
+  const taken = new Set(entries.flatMap(e => e.names.map(pkey)));
+  for (const e of entries) {
+    if (e.kind !== 'stop' || e.mode !== 'bus') continue;
+    // "Ariyalur Bus Stop" is just "Ariyalur", and "stop" at the end of a question is dropped before matching.
+    const bare = e.name.replace(/\s+(temp )?(bus )?stop$/i, '');
+    if (bare !== e.name && pkey(bare).length >= 4 && !taken.has(pkey(bare))) { e.names.push(bare); continue; }
+    const short = e.name.replace(/\s+(street|road|salai|main road|koil street|high road)$/i, '');
+    if (short !== e.name && /\S\s+\S/.test(short) && pkey(short).length >= 8 && !taken.has(pkey(short))) e.names.push(short);
+  }
   const exact = new Map();
   const byLen = new Map();
   for (const e of entries) {
@@ -149,7 +159,8 @@ function toRefs(cands) {
 // Find places mentioned in an utterance. Longest phrases first; exact sound-alike matches
 // first, then close spellings. Each match has a score: 1 = exact, lower = a guess to confirm.
 export function findPlaces(text, index, { threshold = 0.8, mode = null, tamil = false } = {}) {
-  const tokens = norm(text).split(' ').filter(Boolean);
+  // Initials are one name: "I.O.C" and "Y W C A" start or end with words that are skipped on their own.
+  const tokens = norm(text).replace(/\b(?!i m\b)[a-z](?: [a-z]\b)+/g, x => x.replace(/ /g, '')).split(' ').filter(Boolean);
   const claimed = Array(tokens.length).fill(false);
   const found = [];
   for (let size = Math.min(5, tokens.length); size >= 1; size--) {
@@ -249,6 +260,8 @@ const PARTS = { morning: [8 * 60, 'this morning'], kaalaila: [8 * 60, 'this morn
 const clockLabel = m => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`; };
 export function detectWhen(t, now) {
   const tomorrow = /\b(tomorrow|tmrw|naalaikku|nalaikku)\b/.test(t);
+  // "First train to Beach": the start of service, not the next one.
+  if (/\b(first|mudhal|muthal) (bus|train|metro|local)\b/.test(t) && !/\b(then|than|and)\b/.test(t)) return { min: 200, label: tomorrow || now > 200 ? 'tomorrow' : 'this morning', tomorrow: tomorrow || now > 200 };
   let min = null, label = null, explicit = false;
   const ap = t.match(/\b(\d{1,2})(?:[:. ](\d{2}))?\s*(am|pm|a m|p m)\b/);
   const at = !ap && t.match(/\b(?:at|by|around|after)\s+(\d{1,2})(?:[:. ](\d{2}))?(?!\s*(stops?|minutes?|mins?|km))\b/);
