@@ -460,7 +460,7 @@ function Main({ net }) {
     <div className={`shell text-${prefs.textSize} ${presenter ? 'with-presenter' : ''}`}>
       <main className="app">
         <header className="top">
-          <span className="brand">TransitVoice AI</span>
+          <span className="brand"><img src={`${import.meta.env.BASE_URL}favicon.svg`} width="32" height="32" alt="" /><span>TransitVoice</span></span>
           {/* Both languages side by side, each in its own script, with the one in use filled in. */}
           <div className="lang" role="group" aria-label={t.iSpeak}>
             {[['en', 'EN', 'EN, English'], ['ta', 'தமிழ்', 'தமிழ்']].map(([k, name, full]) => (

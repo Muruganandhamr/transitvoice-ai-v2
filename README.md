@@ -1,4 +1,4 @@
-# TransitVoice AI
+# TransitVoice
 
 A voice-first helper for Chennai's buses, trains and metro, across the whole city.
 Say **"When is the next bus to T. Nagar?"** and hear **"Bus 19 to T. Nagar leaves Madhya Kailash in 2 minutes."**

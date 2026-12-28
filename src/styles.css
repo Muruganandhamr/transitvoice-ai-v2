@@ -1,4 +1,4 @@
-/* TransitVoice AI · Material 3, minimalist.
+/* TransitVoice · Material 3, minimalist.
    One calm surface, one card for the answer, one big action (the mic). Colour comes from the
    generated M3 tokens in theme.css (seed: Chennai Metro blue), light and dark.
    Mode is shown by a 3D icon plus a word, never by colour alone.
@@ -68,7 +68,10 @@ h1, h2, h3, p { margin: 0; }
 .origin-pill .chev { color: var(--c2); margin-left: auto; }
 .dot { display: none; }
 /* Language: both choices always visible, the one in use filled in */
-.brand { flex: 1; min-width: 0; font-size: 19px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; }
+.brand { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 19px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; }
+.brand img { flex: none; width: 32px; height: 32px; }
+/* Very small phones: the mark alone; the name stays for screen readers */
+@media (max-width: 349px) { .brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
 .lang { flex: none; display: flex; padding: 3px; border-radius: var(--shape-full); background: var(--md-sys-color-surface-container-highest); }
 .lang button { min-height: 44px; min-width: 46px; padding: 0 11px; border: 0; border-radius: var(--shape-full); background: transparent; color: var(--c2); font-size: 16px; font-weight: 700; }
 .lang button.on { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
