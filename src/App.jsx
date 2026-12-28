@@ -218,9 +218,9 @@ function Main({ net }) {
     setReminder({ ...r, at, fired: false });
     reminderTimer.current = setTimeout(() => {
       setReminder(x => x && { ...x, fired: true });
-      tone('alert'); buzz([300, 150, 300]);
+      if (!prefsRef.current.muted) tone('alert'); buzz([300, 150, 300]);
       const msg = t.remindSay(r.mode === 'bus', r.id, r.stopsAway);
-      if (lang === 'en' || tamilVoice) speak(msg, { rate, lang: lang === 'ta' ? 'ta-IN' : 'en-IN' });
+      if (!prefsRef.current.muted && (lang === 'en' || tamilVoice)) speak(msg, { rate, lang: lang === 'ta' ? 'ta-IN' : 'en-IN' });
       // If the page is in the background and notifications are allowed, show one too.
       try { if (document.hidden && window.Notification?.permission === 'granted') new Notification('TransitVoice', { body: msg.trim() }); } catch { /* ignore */ }
     }, Math.max(0, at - Date.now()));
@@ -291,13 +291,13 @@ function Main({ net }) {
   function startListening() {
     if (!recognitionSupported()) { setSheet('type'); return; }
     stopSpeaking();
-    tone('start'); buzz(30);
+    if (!prefs.muted) tone('start'); buzz(30);
     setPartial('');
     setPhase('listening');
     listen({
       lang: prefs.voice === 'ta' ? 'ta-IN' : 'en-IN',
       onPartial: setPartial,
-      onResult: (text, conf, all) => { tone('end'); handle(bestHearing(all || [text], net.index) || text, conf, 'voice'); },
+      onResult: (text, conf, all) => { if (!prefs.muted) tone('end'); handle(bestHearing(all || [text], net.index) || text, conf, 'voice'); },
       onSilence: () => { setPartial(''); setPhase('idle'); if (tripRef.current?.ref.current) return; const out = onSilence(dialog.current); dialog.current = out.state; show(out.reply); },
       onError: err => {
         logError('microphone', { name: err, message: err });
@@ -321,6 +321,11 @@ function Main({ net }) {
   const micHint = phase === 'listening' ? t.hintStop : phase === 'speaking' ? t.hintInterrupt : micBlocked ? t.hintBlocked : t.hintSpeak;
   const setVoice = v => { stopSpeaking(); if (phase === 'speaking') setPhase('idle'); setPrefs(p => ({ ...p, voice: v })); };
 
+  // Audio off silences the voice and the beeps at once, even in the middle of a sentence. Vibration stays.
+  const toggleAudio = () => {
+    if (!prefs.muted) { stopSpeaking(); if (phase === 'speaking') setPhase('idle'); }
+    setPrefs(p => ({ ...p, muted: !p.muted }));
+  };
   const startOver = () => {
     stopListening(); stopSpeaking();
     dialog.current = initialState(prefs.origin);
@@ -358,8 +363,8 @@ function Main({ net }) {
   const nav = navStrings(lang);
   const tellTrip = useCallback((ev, j) => {
     const urgent = ['getOff', 'next', 'due', 'ready', 'passed', 'offRoute'].includes(ev.type);
-    if (['getOff', 'next', 'passed'].includes(ev.type)) { tone('alert'); buzz([400, 150, 400, 150, 400]); }
-    else if (urgent || (!ev.tapped && ['atStop', 'boarded', 'late', 'arrived'].includes(ev.type))) { tone('alert'); buzz(200); }
+    if (['getOff', 'next', 'passed'].includes(ev.type)) { if (!prefsRef.current.muted) tone('alert'); buzz([400, 150, 400, 150, 400]); }
+    else if (urgent || (!ev.tapped && ['atStop', 'boarded', 'late', 'arrived'].includes(ev.type))) { if (!prefsRef.current.muted) tone('alert'); buzz(200); }
     setNow(nowMinutes());
     setNotice(ev.type === 'noWay' ? nav.noWay : '');
     const text = navSpeech(net, j, ev, { lang, now: nowMinutes(), pn });
@@ -450,17 +455,24 @@ function Main({ net }) {
     <div className={`shell text-${prefs.textSize} ${presenter ? 'with-presenter' : ''}`}>
       <main className="app">
         <header className="top">
+          {/* Both languages side by side, each in its own script, with the one in use filled in. */}
+          <div className="lang" role="group" aria-label={t.iSpeak}>
+            {[['en', 'English'], ['ta', 'தமிழ்']].map(([k, name]) => (
+              <button key={k} lang={k} className={lang === k ? 'on' : ''} aria-pressed={lang === k} onClick={() => lang !== k && setVoice(k)}>{name}</button>
+            ))}
+          </div>
+          <button className={`audio${prefs.muted ? ' off' : ''}`} role="switch" aria-checked={!prefs.muted} aria-label={t.audio} onClick={toggleAudio}>
+            <Icon name={prefs.muted ? 'volumeOff' : 'volume'} /><span aria-hidden="true">{prefs.muted ? t.audioOff : t.audioOn}</span>
+          </button>
+          <button className="icon-btn" onClick={() => setSheet('settings')} aria-label={t.settings}>
+            <Icon name="tune" />
+          </button>
+        </header>
           {!trip.j && <button className="origin-pill" onClick={() => setSheet('stop')} aria-label={t.fromLabel(prefs.origin && pn(refName(net, prefs.origin)))}>
             <Icon name="place" />
             <span className="clip">{prefs.origin ? t.from(pn(refName(net, prefs.origin))) : t.setWhere}</span>
             <Icon name="drop" className="chev" />
           </button>}
-          <button className="lang-toggle" aria-pressed={ta} onClick={() => setVoice(ta ? 'en' : 'ta')}
-            aria-label={`தமிழ். ${t.langToggle(ta)}`}><span lang="ta">தமிழ்</span></button>
-          <button className="icon-btn" onClick={() => setSheet('settings')} aria-label={t.settings}>
-            <Icon name="tune" />
-          </button>
-        </header>
 
         {SIM > 0 ? (
           <div className="banner" role="status">
@@ -490,7 +502,7 @@ function Main({ net }) {
 
         <div className="stage">
           {trip.j && (
-            <JourneyView net={net} j={trip.j} now={now} gps={trip.gps} lang={lang} pn={pn} notice={notice}
+            <JourneyView muted={prefs.muted} net={net} j={trip.j} now={now} gps={trip.gps} lang={lang} pn={pn} notice={notice}
               onAct={trip.act} onReplan={trip.findWay} onEnd={finishTrip} onReplay={() => tellTrip({ type: 'status', tapped: true }, trip.j)}
               nextTrip={view.understood?.then?.length > 0 && { text: t.nextStop(pn(view.understood.to), pn(view.understood.then[0])), on: () => { endTrip(); handle('next stop', 1, 'action'); } }} />
           )}
@@ -650,7 +662,7 @@ function Main({ net }) {
         </Sheet>
       )}
       {sheet === 'settings' && (
-        <SettingsSheet t={t} prefs={prefs} setPrefs={setPrefs} setVoice={setVoice} tamilVoice={tamilVoice} presenter={presenter}
+        <SettingsSheet t={t} prefs={prefs} setPrefs={setPrefs} tamilVoice={tamilVoice} presenter={presenter}
           setPresenter={setPresenter} meta={net.meta} onClose={() => setSheet(null)} />
       )}
       {sheet === 'stop' && (

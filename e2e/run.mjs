@@ -96,6 +96,23 @@ await test('read aloud off: nothing is spoken, "hear again" still speaks', async
   await a.type('bus to Guindy'); assert.equal(await a.page.evaluate(() => window.__said.length), 0);
   await a.page.click('.board-replay'); assert.equal(await a.page.evaluate(() => window.__said.length), 1);
 }, { prefs: { muted: true } });
+await test('audio off: stops mid-sentence, stays silent, is remembered; audio on speaks again', async a => {
+  assert.equal(await a.page.getAttribute('.audio', 'aria-checked'), 'true');
+  await a.page.evaluate(() => { window.__slow = true; });
+  await a.type('bus to Guindy'); assert.equal(await a.page.locator('.live.speaking').count(), 1);
+  await a.page.click('.audio'); assert.equal(await a.page.locator('.live.speaking').count(), 0);
+  const n = await a.page.evaluate(() => window.__said.length);
+  await a.type('bus to T Nagar'); assert.equal(await a.page.evaluate(() => window.__said.length), n);
+  await a.page.reload(); await a.page.waitForSelector('.audio'); assert.equal(await a.page.getAttribute('.audio', 'aria-checked'), 'false');
+  await a.page.click('.audio'); await a.type('bus to Guindy'); assert.equal(await a.page.evaluate(() => window.__said.length), 1);
+});
+await test('language: both choices visible, the one in use marked, tapping it again changes nothing', async a => {
+  const on = () => a.page.innerText('.lang [aria-pressed="true"]');
+  assert.equal(await a.page.locator('.lang button').count(), 2); assert.equal(await on(), 'English');
+  await a.page.click('.lang button >> nth=0'); assert.equal(await on(), 'English');
+  await a.page.click('.lang button >> nth=1'); assert.equal(await on(), 'தமிழ்'); assert.equal(await a.page.evaluate(() => document.documentElement.lang), 'ta');
+  await a.page.click('.lang button >> nth=0'); assert.equal(await a.page.evaluate(() => document.documentElement.lang), 'en');
+});
 await test('timetable fails to load: error with a way to try again', async a => {
   await a.page.route('**/network.json', r => r.abort()); await a.page.goto(`${URL_}/?${FIXED}`);
   await a.page.waitForSelector('text=Try again', { timeout: 8000 });

@@ -28,6 +28,12 @@ npm run eval:ta  # 35 questions in Tamil script
 Demo link with a fixed morning time, a set stop, fast reminders and the AI panel:
 `http://localhost:3000/?time=08:30&day=wed&near=adyar-depot&demo=1&present=1`
 
+## What's new in v3.2
+
+- **Audio on / Audio off** in the top bar. Off stops the voice and beeps at once and is remembered. "Hear again" still speaks.
+- **English | தமிழ்** side by side, with the one in use filled in. It was one button that said தமிழ் whichever language was on.
+- All twelve points of tester feedback and what changed: [docs/TESTER_FEEDBACK.md](docs/TESTER_FEEDBACK.md)
+
 ## What's new in v3.1: tester feedback
 
 - **Compare ways to go.** Every trip shows up to three other ways with total time, arrival and fare, and marks the fastest and the

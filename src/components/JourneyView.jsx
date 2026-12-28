@@ -10,7 +10,7 @@ import { strings } from '../lib/i18n.jsx';
 
 // The guided trip: one instruction at a time, one big number, one big button.
 // Everything GPS does by itself can also be tapped, so it works with location off.
-export default function JourneyView({ net, j, now: clockNow, gps, lang, pn, onAct, onReplan, onEnd, onReplay, notice, nextTrip }) {
+export default function JourneyView({ muted, net, j, now: clockNow, gps, lang, pn, onAct, onReplan, onEnd, onReplay, notice, nextTrip }) {
   const n = navStrings(lang), now = tripClock(j, clockNow);
   const s = step(j), l = legNow(j);
   const name = g => pn(stopLabel(net, g, true));
@@ -146,6 +146,7 @@ export default function JourneyView({ net, j, now: clockNow, gps, lang, pn, onAc
           {j.at > 0 && s.type !== 'done' && <button className="btn ghost" onClick={() => onAct('back')}><Icon name="undo" />{n.back}</button>}
         </div>
       )}
+      {muted && s.type !== 'done' && <p className="nav-gps" role="status">{t.audioOffTrip}</p>}
       {gpsText && <p className={`nav-gps${fixed ? ' on' : ''}`} role="status">{gpsText}</p>}
       {s.type !== 'done' && <p className="nav-keep">{n.keepOpen} {n.privacy}</p>}
     </section>

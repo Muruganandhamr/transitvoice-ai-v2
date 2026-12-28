@@ -58,19 +58,25 @@ h1, h2, h3, p { margin: 0; }
 /* Top app bar: the starting point (assist chip) and settings (icon button) */
 .top { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 12px 0 8px; }
 .origin-pill {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; max-width: calc(100% - 132px); padding: 0 10px 0 8px;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; width: 100%; margin-bottom: 8px; padding: 0 10px 0 8px;
   border: 1px solid var(--md-sys-color-outline); background: transparent; border-radius: var(--shape-s);
   font-size: var(--label-l); font-weight: 700; color: var(--c);
 }
 .origin-pill b { font-weight: 700; }
 .origin-pill .clip { font-weight: 400; }
 .origin-pill .icon { color: var(--md-sys-color-primary); }
-.origin-pill .chev { color: var(--c2); }
+.origin-pill .chev { color: var(--c2); margin-left: auto; }
 .dot { display: none; }
-/* தமிழ்: one tap switches the mic to Tamil. Filled = on. Always visible, 48 px tall. */
-.lang-toggle { flex: none; margin-left: auto; min-height: 48px; padding: 0 14px; border: 1px solid var(--md-sys-color-outline); border-radius: var(--shape-full);
-  background: transparent; color: var(--c2); font-size: var(--label-l); font-weight: 700; }
-.lang-toggle[aria-pressed="true"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); border-color: transparent; }
+/* Language: both choices always visible, the one in use filled in */
+.lang { flex: none; display: flex; padding: 3px; border-radius: var(--shape-full); background: var(--md-sys-color-surface-container-highest); }
+.lang button { min-height: 44px; min-width: 64px; padding: 0 12px; border: 0; border-radius: var(--shape-full); background: transparent; color: var(--c2); font-size: 16px; font-weight: 700; }
+.lang button.on { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
+/* Audio on / off: icon, word and fill all change, so the state never depends on colour alone */
+.audio { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; min-width: 48px; padding: 0 10px; margin-left: auto; border: 1px solid transparent; border-radius: var(--shape-full);
+  background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.audio.off { background: transparent; color: var(--c2); border-color: var(--md-sys-color-outline); }
+.audio .icon { width: 22px; height: 22px; }
+@media (max-width: 379px) { .audio span { display: none; } }
 .icon-btn { width: 48px; height: 48px; display: grid; place-items: center; border: 0; background: transparent; border-radius: var(--shape-full); color: var(--c2); }
 .icon-btn .icon { width: 24px; height: 24px; }
 
@@ -400,8 +406,8 @@ html:lang(ta) .board-min small { font-size: .32em; }
   .meter span { display: block; height: 100%; background: var(--md-sys-color-primary); border-radius: 4px; }
   .meter.low span { background: var(--md-sys-color-error); }
   .meter i { position: absolute; top: -4px; width: 2px; height: 16px; background: var(--c); }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; }
-  dt { color: var(--c2); } dd { margin: 0; font-weight: 700; }
+  .presenter dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; }
+  .presenter dt { color: var(--c2); } .presenter dd { margin: 0; font-weight: 700; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -481,8 +487,8 @@ html:lang(ta) .board-min small { font-size: .32em; }
   .meter span { display: block; height: 100%; background: var(--md-sys-color-primary); border-radius: 4px; }
   .meter.low span { background: var(--md-sys-color-error); }
   .meter i { position: absolute; top: -4px; width: 2px; height: 16px; background: var(--c); }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; }
-  dt { color: var(--c2); } dd { margin: 0; font-weight: 700; }
+  .presenter dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; }
+  .presenter dt { color: var(--c2); } .presenter dd { margin: 0; font-weight: 700; }
 }
 
 @media (prefers-reduced-motion: reduce) {
