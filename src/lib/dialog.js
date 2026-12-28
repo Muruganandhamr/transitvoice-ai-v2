@@ -5,7 +5,7 @@
 // (minutes since midnight) and the day (0 = Monday).
 import { detectMode, detectWhen, parseUtterance, findPlaces, isYes, isNo, norm, parseStopsAway, slotValue, sim } from './parser.js';
 import { resolve, stopLabel, clock, DAY, directOptions, planTrip, lastDeparture, platformFor, stopsAwayTime, nearestArea, km, routeAt, routeExists, nearestOnRoute, withModeStops, metroFareNear, isEstimated, refName } from './network.js';
-import { R, POPULAR, option, lineId } from './reply.js';
+import { R, POPULAR, option, lineId, who } from './reply.js';
 import { hasTamil, fromTamil } from './tamil.js';
 import { answerInfo, cannotAnswer } from './info.js';
 import { otherWays, ridesOf, costOf, longestWait, MAX_WAIT } from './ways.js';
@@ -496,7 +496,7 @@ function present(state, ctx, { main, ways, out, now, when }) {
   const rides = w => ridesOf(w).map(l => ({ pi: l.pi, i: l.i, j: l.j, dep: l.dep }));
   const options = all.slice(1).map((x, k) => ({ ...option(net, { ...ridesOf(x.w)[0], arr: x.w.arr }, now, main), n: k + 1, tag: tag(x), cost: x.cost,
     later: Math.max(0, Math.round(x.w.arr - main.arr)), total: total(x.w), arriveAt: clock(x.w.arr), at: when ? clock(x.w.dep) : null,
-    legs: ridesOf(x.w).map(l => ({ mode: l.p.mode, id: lineId(net, l.p) })) }));
+    legs: ridesOf(x.w).map(l => ({ mode: l.p.mode, id: lineId(net, l.p), ...who(net, l.p) })) }));
   const first = ridesOf(main)[0];
   // Worth hearing, not just seeing: a cheaper way exists.
   const cheap = options.find(o => o.tag === 'cheapest');

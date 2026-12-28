@@ -1,9 +1,12 @@
 import React from 'react';
-import { clock, headsign, stopLabel } from '../lib/network.js';
+import { clock, stopLabel } from '../lib/network.js';
 import { step, legNow, progress, walkInfo, ridesHere, reachAt, rideStops, tripClock } from '../lib/journey.js';
 import { navStrings, dist, vehicleName } from '../lib/navtext.js';
 import { ModeIcon3D } from './Icon.jsx';
 import Icon from './Icon.jsx';
+import { Badge, Ends } from './Vehicle.jsx';
+import { who } from '../lib/reply.js';
+import { strings } from '../lib/i18n.jsx';
 
 // The guided trip: one instruction at a time, one big number, one big button.
 // Everything GPS does by itself can also be tapped, so it works with location off.
@@ -15,6 +18,9 @@ export default function JourneyView({ net, j, now: clockNow, gps, lang, pn, onAc
   const reach = reachAt(net, j, clockNow);
   const veh = x => vehicleName(net, x, lang, pn);
   const button = l => (l.mode === 'bus' ? n.onBus(l.label) : l.mode === 'metro' ? n.onMetro : n.onTrain);
+
+  const t = strings(lang), id = x => ({ mode: x.mode, id: x.label, ...who(net, net.patterns[x.pi]) });
+  const riding = l && s.type !== 'walk' ? id(l) : null;
 
   let kicker, icon, title, number = null, unit = '', subs = [], primary = null, extra = null, more = [], alarm = false;
 
@@ -41,7 +47,6 @@ export default function JourneyView({ net, j, now: clockNow, gps, lang, pn, onAc
     if (j.none) subs.push(n.none);
     else {
       if (left <= 0) number = n.dueNow; else { number = left; unit = n.inMin; }
-      if (l.mode !== 'train') subs.push(n.towards(pn(headsign(net, p, true))));
       if (plat) subs.push(n.platform(plat));
       subs.push(n.dueAt(clock(l.dep)));
     }
@@ -53,7 +58,7 @@ export default function JourneyView({ net, j, now: clockNow, gps, lang, pn, onAc
         <div className="nav-chips">
           {others.map(o => (
             <button key={o.p.label} className="chip" onClick={() => onAct('board', o)} aria-label={`${n.onBus(o.p.label)}, ${clock(o.dep)}`}>
-              <b>{o.p.label}</b> <span className="dim">{clock(o.dep)}</span>
+              <Badge v={{ mode: 'bus', id: o.p.label }} t={t} /> <span className="dim">{clock(o.dep)}</span>
             </button>
           ))}
         </div>
@@ -125,6 +130,7 @@ export default function JourneyView({ net, j, now: clockNow, gps, lang, pn, onAc
       <div className={`board nav-card${alarm ? ' nav-alarm' : ''}`} onClick={onReplay}>
         <button type="button" className="board-replay" aria-label={lang === 'ta' ? 'மீண்டும் கேளுங்கள்' : 'Hear it again'} onClick={e => { e.stopPropagation(); onReplay(); }}><Icon name="volume" /></button>
         <p className="nav-kicker">{icon && <ModeIcon3D mode={icon} />}{kicker}</p>
+        {riding && <p className="nav-veh"><Badge v={riding} t={t} /><Ends v={riding} t={t} pn={pn} /></p>}
         <h2 className="nav-title">{title}</h2>
         {number != null && <p className={`nav-number${String(number).length > 7 ? ' long' : ''}`}>{number}{unit && <small> {unit}</small>}</p>}
         {subs.map((x, i) => <p key={i} className={`board-sub${x?.dim ? ' dim' : ''}`}>{x?.dim ?? x}</p>)}

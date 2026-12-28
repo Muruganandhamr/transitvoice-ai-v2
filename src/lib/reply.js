@@ -26,6 +26,9 @@ const shortVehicle = (net, p) => (p.mode === 'bus' ? `bus ${p.label}` : vehicleL
 const taPlace = place => place.ta || place.name;
 // What the big board shows. Buses and metro lines go by number or colour; a suburban train's code
 // ("CGL", "TBM") means nothing to riders, who read where it is going, so show that instead.
+// What is written on the vehicle and where its route starts and ends, for the badges on screen.
+const bare = s => s.replace(/ (Metro|station)$/, '');
+export const who = (net, p) => ({ num: p.num || null, start: bare(stopLabel(net, p.s[0])), end: bare(headsign(net, p)) });
 export const lineId = (net, p) => (p.mode === 'train' ? headsign(net, p).replace(/ station$/, '') : p.label);
 
 export const POPULAR = ['T. Nagar', 'Guindy', 'Tambaram', 'Koyambedu', 'Chennai Central', 'Velachery', 'Anna Nagar', 'Adyar'];
@@ -43,7 +46,7 @@ const estNote = (opt, mode) => (opt?.estimated?.(mode)
 const onScreen = B => B.fullName || B.name;
 // `later`: how much later than the main answer this one gets there, so "Other ways" explains
 // why it wasn't the pick when it leaves at the same time.
-export const option = (net, o, now, best = null) => ({ mode: o.p.mode, id: lineId(net, o.p), wait: o.dep - now, ride: o.arr - o.dep, from: stopFull(net, o.from),
+export const option = (net, o, now, best = null) => ({ mode: o.p.mode, id: lineId(net, o.p), ...who(net, o.p), wait: o.dep - now, ride: o.arr - o.dep, from: stopFull(net, o.from),
   later: best ? Math.round(o.arr - best.arr) : 0 });
 
 // "No direct metro right now" suggests there might be one later. If the place has no station, say so.
@@ -185,7 +188,7 @@ export const R = {
       ta: `${taPlace(B)} செல்ல ${p.label} ${taMode(p.mode)} ${roundMin(best.dep - now)} நிமிடத்தில் ${at} வரும்.` +
         (best.next != null && !switched ? ` அடுத்தது ${roundMin(best.next - now)} நிமிடத்தில்.` : ''),
       card: {
-        kind: 'next', mode: p.mode, id: lineId(net, p), wait: best.dep - now, next: best.next != null ? best.next - now : null,
+        kind: 'next', mode: p.mode, id: lineId(net, p), ...who(net, p), wait: best.dep - now, next: best.next != null ? best.next - now : null,
         ride: best.arr - best.dep, to: onScreen(B), from: stopFull(net, best.from), walk: best.walk, towards: headsign(net, p, true), fare,
         platform: p.p?.[best.i] || null, switched: switched ? asked : null, noStation: Boolean(switched && opt.noStation), faster: switched && opt.slowerBy ? roundMin(opt.slowerBy) : null,
         depAt: clock(best.dep), arriveAt: clock(best.arr),
@@ -260,7 +263,7 @@ export const R = {
         note: [note ? (opt.slowerBy ? `Faster than the ${MODE_WORD[asked]}` : opt.noStation || away ? `No ${MODE_WORD[asked]} station there` : `No direct ${MODE_WORD[asked]}`) : null, ...new Set(rides.map(l => estNote(opt, l.mode)))].filter(Boolean).join(' · ') || null,
         legs: trip.legs.map(l => (l.mode === 'walk'
           ? { mode: 'walk', minutes: l.minutes, to: stopFull(net, l.to) }
-          : { mode: l.mode, id: lineId(net, l.p), from: stopFull(net, l.from), to: stopFull(net, l.to), at: clock(l.dep), platform: l.p.p?.[l.i] || null }))
+          : { mode: l.mode, id: lineId(net, l.p), ...who(net, l.p), from: stopFull(net, l.from), to: stopFull(net, l.to), at: clock(l.dep), platform: l.p.p?.[l.i] || null }))
       }
     };
   },
@@ -280,7 +283,7 @@ export const R = {
         ? `${taPlace(B)} ரயில்: நடைமேடை ${hit.platform}, ${roundMin(hit.dep - now)} நிமிடத்தில்.`
         : `${taPlace(B)} ரயில் ${roundMin(hit.dep - now)} நிமிடத்தில். நடைமேடையை பலகையில் பாருங்கள்.`,
       card: {
-        kind: 'platform', mode: 'train', id: lineId(net, hit.p), platform: hit.platform, wait: hit.dep - now, depAt: clock(hit.dep),
+        kind: 'platform', mode: 'train', id: lineId(net, hit.p), ...who(net, hit.p), platform: hit.platform, wait: hit.dep - now, depAt: clock(hit.dep),
         to: onScreen(B), station: stopFull(net, hit.station), towards: headsign(net, hit.p, true), next: hit.next != null ? hit.next - now : null
       }
     };
@@ -365,7 +368,7 @@ export const R = {
     return {
       speech,
       ta: `${taPlace(B)} செல்ல கடைசி ${hit.p.label} ${taMode(hit.p.mode)} ${clock(hit.dep)} மணிக்கு.`,
-      card: { kind: 'last', mode: hit.p.mode, id: lineId(net, hit.p), at: clock(hit.dep), wait: hit.dep - now, gone, to: onScreen(B), from: stopFull(net, hit.from) }
+      card: { kind: 'last', mode: hit.p.mode, id: lineId(net, hit.p), ...who(net, hit.p), at: clock(hit.dep), wait: hit.dep - now, gone, to: onScreen(B), from: stopFull(net, hit.from) }
     };
   },
 
@@ -381,7 +384,7 @@ export const R = {
       ta: `இன்று இரவு ${taPlace(B)} செல்ல ${taMode(asked) || 'வாகனம்'} இல்லை.` + (first ? ` ${first.dep >= DAY ? 'நாளை ' : ''}முதல் ${first.p.label} ${clock(first.dep)} மணிக்கு.` : ''),
       card: {
         kind: 'night', to: onScreen(B), last: last ? clock(last.dep) : null,
-        first: first ? { mode: first.p.mode, id: lineId(net, first.p), at: clock(first.dep), from: stopFull(net, first.from), tomorrow: first.dep >= DAY } : null
+        first: first ? { mode: first.p.mode, id: lineId(net, first.p), ...who(net, first.p), at: clock(first.dep), from: stopFull(net, first.from), tomorrow: first.dep >= DAY } : null
       }
     };
   },

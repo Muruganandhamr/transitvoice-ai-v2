@@ -139,7 +139,7 @@ See `docs/DESIGN_DECISIONS.md` (v2.0 section) for the reasoning.
 - Chennai Metro (Blue and Green lines), and "next metro to ..." picks the metro
 - "Alert me" reminder with sound and vibration
 - Tamil captions on every answer, and spoken Tamil when the device has a Tamil voice
-- Settings for text size and speaking speed; Atkinson Hyperlegible type
+- Settings for text size and speaking speed; Roboto type, with Noto Sans Tamil for Tamil letters
 - "How it understood you" panel (press **P**) showing heard, understood and decided
 
 See `docs/DESIGN_DECISIONS.md` for the reasoning and `docs/FINALE_DEMO.md` for the live demo script.

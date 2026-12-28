@@ -1,7 +1,9 @@
 import React from 'react';
 import { ModeTag } from './RouteBoard.jsx';
 import { fareText } from '../lib/fares.js';
-import { clock, headsign, stopLabel } from '../lib/network.js';
+import { Badge, Ends } from './Vehicle.jsx';
+import { who } from '../lib/reply.js';
+import { clock, stopLabel } from '../lib/network.js';
 
 // The other ways to make this trip: when each arrives, how long it takes and what it costs.
 // Tap one to make it the answer.
@@ -16,10 +18,10 @@ export function OtherWays({ options, elapsed, onPick, t, pn }) {
             <span className="other-top">
               <span className="other-legs">
                 {legs.map((l, k) => (
-                  <React.Fragment key={k}>
-                    {k > 0 && <span className="other-sep" aria-hidden="true">›</span>}
-                    <span className="other-leg"><ModeTag mode={l.mode} t={t} iconOnly /><b>{t.line(pn(String(l.id)))}</b></span>
-                  </React.Fragment>
+                  <span className="other-leg" key={k}>
+                    <ModeTag mode={l.mode} t={t} iconOnly />
+                    <span className="other-veh"><Badge v={l} t={t} /><Ends v={l} t={t} pn={pn} /></span>
+                  </span>
                 ))}
               </span>
               {o.cost && <b className="other-cost">{fareText(o.cost)}</b>}
@@ -45,13 +47,13 @@ export function AllStops({ net, rides, t, pn }) {
     const p = net.patterns[r.pi];
     const whole = r.dep == null;
     const at = k => (whole ? null : clock(r.dep - p.o[r.i] + p.o[k]));
-    const id = p.mode === 'bus' ? t.what('bus', p.label) : p.mode === 'metro' ? t.what('metro', p.label) : p.num ? t.trainNo(p.num) : t.mode.train;
+    const v = { mode: p.mode, id: p.label, ...who(net, p) };
     return (
       <details className="stops" key={n}>
         <summary>
           <span className="stops-head">
-            <b>{t.allStops(p.s.length, p.mode)}</b>
-            <span className="dim">{id}: {pn(stopLabel(net, p.s[0]))} – {pn(headsign(net, p, true))}</span>
+            <span className="stops-veh"><Badge v={v} t={t} /><b>{t.allStops(p.s.length, p.mode)}</b></span>
+            <Ends v={v} t={t} pn={pn} />
           </span>
         </summary>
         <ol tabIndex={0} aria-label={t.allStops(p.s.length, p.mode)}>

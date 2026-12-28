@@ -42,7 +42,7 @@ const en = {
   choice: c => c,
   // Board
   mode: { bus: 'Bus', train: 'Train', metro: 'Metro', walk: 'Walk' },
-  line: id => id,
+  lineName: id => `${id} Line`, takeB: x => <>Take {x}</>, changeB: x => <>Change to {x}</>,
   due: 'Due now', min: 'min', trainTo: x => `Train to ${x}`, sched: 'Timetable, not live. Traffic can change it.', schedAt: (d, a) => { // "8:35 · arrives 8:47 am": one am is enough, and it never wraps alone
     const nb = x => x.replace(' ', '\u00a0');
     return a ? `Scheduled ${d.slice(-2) === a.slice(-2) ? d.slice(0, -3) : nb(d)} · arrives ${nb(a)}` : `Scheduled ${nb(d)}`;
@@ -86,7 +86,7 @@ const en = {
 };
 
 const MODE_TA = { bus: 'பேருந்து', train: 'ரயில்', metro: 'மெட்ரோ', walk: 'நடை' };
-const LINE_TA = { Blue: 'நீலம்', Green: 'பச்சை', Yellow: 'மஞ்சள்', 'Green–Blue': 'பச்சை–நீலம்' };
+const LINE_TA = { Blue: 'நீல', Green: 'பச்சை', Yellow: 'மஞ்சள்', 'Green–Blue': 'பச்சை–நீல' };
 const NOTE_TA = { Cheapest: 'குறைந்த கட்டணம்', 'Usually cheapest': 'பொதுவாக குறைந்த கட்டணம்', 'No direct bus': 'நேரடி பேருந்து இல்லை', 'No metro station there': 'அங்கு மெட்ரோ நிலையம் இல்லை', 'No train station there': 'அங்கு ரயில் நிலையம் இல்லை',
   'No direct train': 'நேரடி ரயில் இல்லை', 'No direct metro': 'நேரடி மெட்ரோ இல்லை',
   'Faster than the train': 'ரயிலை விட வேகம்', 'Faster than the metro': 'மெட்ரோவை விட வேகம்' };
@@ -129,7 +129,7 @@ const ta = {
   loadLede: 'ஒரு முறை மட்டும் சுமார் 400 KB.', loadFailLede: 'இணைய இணைப்பைச் சரிபார்த்து பக்கத்தை மீண்டும் ஏற்றுங்கள்.', tryAgain: 'மீண்டும் முயற்சி',
   choice: c => ({ Yes: 'ஆம்', No: 'இல்லை' }[c] || c),
   mode: MODE_TA,
-  line: id => LINE_TA[id] || id,
+  lineName: id => `${LINE_TA[id] || id} வழித்தடம்`, takeB: x => x, changeB: x => <>{x} க்கு மாறவும்</>,
   due: 'வருகிறது', min: 'நிமி', trainTo: x => `${x} ரயில்`, sched: 'அட்டவணை நேரம், நேரடி அல்ல', schedAt: (d, a) => (a ? `${d} → ${a}` : d),
   gone: 'போயிருக்கலாம்', showNext: 'அடுத்ததைக் காட்டு', stale: n => `அட்டவணை ${n} மாதம் பழையது. நிறுத்தத்தில் பாருங்கள்.`,
   readAloud: 'பதிலைப் படித்துக் காட்டு', crashed: 'பிழை ஏற்பட்டது', updated: d => `அட்டவணை: ${d}. நேரடி கண்காணிப்பு இல்லை.`, answer: 'பதில்', hearAgain: 'பதிலை மீண்டும் கேளுங்கள்',

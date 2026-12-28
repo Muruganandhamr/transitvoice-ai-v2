@@ -37,7 +37,8 @@ A log of what changed and why, for the case study. The "problem" column states d
 
 ## Accessibility
 
-- Atkinson Hyperlegible (designed for low-vision readers) for all text. Barlow Condensed only for route numbers.
+- Roboto for English and numbers. Roboto has no Tamil letters, so Noto Sans Tamil draws those.
+- Every vehicle has a solid colour badge (bus number, train number, metro line in its own colour) followed by where its route starts and ends.
 - Text size setting (Large and Extra large) scales the whole interface.
 - Slow speaking speed setting.
 - Tamil captions on every answer, and spoken Tamil when the device has a Tamil voice.
@@ -164,7 +165,7 @@ Result: 40/40 on the original set, and 24/25 on 25 new questions written afterwa
 **UI icons:** Material Symbols Rounded (Apache 2.0), inlined as SVG paths (`src/lib/icons.js`), so no icon font is downloaded.
 
 **Kept for accessibility:**
-- Atkinson Hyperlegible fills M3's brand typeface slot.
+- Roboto fills M3's brand typeface slot.
 - The base text size is 20/24px.
 - Every touch target is at least 48px.
 - Every text colour pair is at least 5:1 contrast in both themes.
