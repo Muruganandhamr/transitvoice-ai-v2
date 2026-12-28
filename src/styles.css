@@ -140,8 +140,9 @@ h1, h2, h3, p { margin: 0; }
 .board-dest { font-size: var(--title-m); font-weight: 700; text-align: right; }
 .board-kicker { white-space: nowrap; font-size: var(--label-l); color: var(--c2); font-weight: 700; }
 .board-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 6px; }
-.board-route.veh { font-size: calc(var(--display-m) * .78); padding: .14em .36em; border-radius: var(--shape-m); }
-.board-route.veh-metro { font-size: calc(var(--display-m) * .56); padding: .28em .5em; white-space: normal; }
+.board-route.veh { font-size: calc(var(--display-m) * .6); border-radius: var(--shape-m); }
+.board-route.veh-metro { font-size: calc(var(--display-m) * .5); }
+.board-route.veh-metro .veh-text { padding-block: .32em; white-space: normal; }
 .board-route + .board-min { margin-left: auto; }
 .legs .ends { margin: 2px 0 4px; }
 .board-ends { display: block; margin: 10px 0 2px; font-size: var(--body-l); font-weight: 700; color: var(--c); }
@@ -407,9 +408,13 @@ html:lang(ta) .board-min small { font-size: .32em; }
 
 /* Vehicle badges: white on a strong solid colour (at least 4.5:1), the same in light and dark */
 .veh {
-  display: inline-block; flex: none; padding: .16em .5em; border-radius: var(--shape-s); font-size: var(--title-m); font-weight: 700; line-height: 1.25;
-  white-space: nowrap; letter-spacing: .01em; color: #fff; background: #0b57d0;
+  display: inline-flex; align-items: stretch; flex: none; max-width: 100%; overflow: hidden; border-radius: var(--shape-s);
+  font-size: var(--title-m); font-weight: 700; line-height: 1.25; letter-spacing: .01em; color: #fff; background: #0b57d0;
 }
+.veh-icon { flex: none; display: grid; place-items: center; padding: 0 .28em; background: rgba(0, 0, 0, .22); }
+.veh-yellow .veh-icon { background: rgba(0, 0, 0, .1); }
+.veh .icon { width: 1.15em; height: 1.15em; }
+.veh-text { padding: .16em .5em .16em .42em; white-space: nowrap; }
 .veh-bus { background: #c2410c; }
 .veh-train { background: #b5124f; }
 .veh-blue { background: #0b57d0; }

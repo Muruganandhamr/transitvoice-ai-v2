@@ -1,5 +1,4 @@
 import React from 'react';
-import { ModeTag } from './RouteBoard.jsx';
 import { fareText } from '../lib/fares.js';
 import { Badge, Ends } from './Vehicle.jsx';
 import { who } from '../lib/reply.js';
@@ -19,7 +18,6 @@ export function OtherWays({ options, elapsed, onPick, t, pn }) {
               <span className="other-legs">
                 {legs.map((l, k) => (
                   <span className="other-leg" key={k}>
-                    <ModeTag mode={l.mode} t={t} iconOnly />
                     <span className="other-veh"><Badge v={l} t={t} /><Ends v={l} t={t} pn={pn} /></span>
                   </span>
                 ))}

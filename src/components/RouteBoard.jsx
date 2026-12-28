@@ -82,7 +82,7 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, sta
 
   if (card.kind === 'line') return (
     <Board ref={ref} className={`board board-${card.mode}`} onReplay={onReplay} t={t}>
-      <div className="board-top"><ModeTag mode={card.mode} t={t} /><span className="board-dest">{t.stopCount(card.count, card.mode)}</span></div>
+      <div className="board-top"><span className="board-kicker">{t.mode[card.mode]}</span><span className="board-dest">{t.stopCount(card.count, card.mode)}</span></div>
       <div className="board-main"><RouteId v={card} t={t} /></div>
       <p className="board-sub"><b>{pn(card.from)}</b> – <b>{pn(card.to)}</b></p>
       {card.first && <p className="board-sub dim">{t.firstLast(card.first, card.last)}</p>}
@@ -154,7 +154,7 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, sta
           const first = i === card.legs.findIndex(x => x.mode !== 'walk');
           return (
             <li key={i}>
-              <ModeTag mode={l.mode} t={t} iconOnly />
+              {l.mode === 'walk' && <ModeTag mode="walk" t={t} iconOnly />}
               {l.mode === 'walk'
                 ? <span className="leg-text"><span className="clip" title={l.to}>{t.walkTo(l.minutes, pn(l.to))}</span></span>
                 : <span className="leg-text">
@@ -181,7 +181,7 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, sta
         : card.noStation ? t.noStation(t.mode[card.switched], to) : t.noDirect(t.mode[card.switched] || card.switched)}</p>}
       {card.note && <p className="board-note">{t.note(card.note)}</p>}
       <div className="board-top">
-        <ModeTag mode={card.mode} t={t} />
+        <span className="board-kicker">{t.mode[card.mode]}</span>
         {dest}
       </div>
       {/* They asked the price, so the price comes first. */}
