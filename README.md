@@ -30,7 +30,7 @@ Demo link with a fixed morning time, a set stop, fast reminders and the AI panel
 
 ## What's new in v3.2
 
-- **Audio on / Audio off** in the top bar. Off stops the voice and beeps at once and is remembered. "Hear again" still speaks.
+- **Audio on / Audio off** on the route card and the guided trip card. Off stops the voice and beeps at once and is remembered; on reads the card aloud.
 - **English | தமிழ்** side by side, with the one in use filled in. It was one button that said தமிழ் whichever language was on.
 - All twelve points of tester feedback and what changed: [docs/TESTER_FEEDBACK.md](docs/TESTER_FEEDBACK.md)
 

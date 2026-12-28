@@ -4,13 +4,14 @@ import { step, legNow, progress, walkInfo, ridesHere, reachAt, rideStops, tripCl
 import { navStrings, dist, vehicleName } from '../lib/navtext.js';
 import { ModeIcon3D } from './Icon.jsx';
 import Icon from './Icon.jsx';
+import AudioToggle, { HearAgain } from './AudioToggle.jsx';
 import { Badge, Ends } from './Vehicle.jsx';
 import { who } from '../lib/reply.js';
 import { strings } from '../lib/i18n.jsx';
 
 // The guided trip: one instruction at a time, one big number, one big button.
 // Everything GPS does by itself can also be tapped, so it works with location off.
-export default function JourneyView({ muted, net, j, now: clockNow, gps, lang, pn, onAct, onReplan, onEnd, onReplay, notice, nextTrip }) {
+export default function JourneyView({ audio, onAudio, net, j, now: clockNow, gps, lang, pn, onAct, onReplan, onEnd, onReplay, notice, nextTrip }) {
   const n = navStrings(lang), now = tripClock(j, clockNow);
   const s = step(j), l = legNow(j);
   const name = g => pn(stopLabel(net, g, true));
@@ -127,14 +128,15 @@ export default function JourneyView({ muted, net, j, now: clockNow, gps, lang, p
         ))}
       </div>
 
-      <div className={`board nav-card${alarm ? ' nav-alarm' : ''}`} onClick={onReplay}>
-        <button type="button" className="board-replay" aria-label={lang === 'ta' ? 'மீண்டும் கேளுங்கள்' : 'Hear it again'} onClick={e => { e.stopPropagation(); onReplay(); }}><Icon name="volume" /></button>
+      <div className={`board nav-card${alarm ? ' nav-alarm' : ''}`} onClick={audio ? onReplay : undefined}>
+        <AudioToggle on={audio} onToggle={onAudio} t={t} />
         <p className="nav-kicker">{icon && <ModeIcon3D mode={icon} />}{kicker}</p>
         {riding && <p className="nav-veh"><Badge v={riding} t={t} /><Ends v={riding} t={t} pn={pn} /></p>}
         {riding?.stay && <p className="board-sub dim">{t.stayOn}</p>}
         <h2 className="nav-title">{title}</h2>
         {number != null && <p className={`nav-number${String(number).length > 7 ? ' long' : ''}`}>{number}{unit && <small> {unit}</small>}</p>}
         {subs.map((x, i) => <p key={i} className={`board-sub${x?.dim ? ' dim' : ''}`}>{x?.dim ?? x}</p>)}
+        {audio && <HearAgain onReplay={onReplay} t={t} />}
       </div>
       {notice && <p className="error" role="alert">{notice}</p>}
 
@@ -146,7 +148,7 @@ export default function JourneyView({ muted, net, j, now: clockNow, gps, lang, p
           {j.at > 0 && s.type !== 'done' && <button className="btn ghost" onClick={() => onAct('back')}><Icon name="undo" />{n.back}</button>}
         </div>
       )}
-      {muted && s.type !== 'done' && <p className="nav-gps" role="status">{t.audioOffTrip}</p>}
+      {!audio && s.type !== 'done' && <p className="nav-gps" role="status">{t.audioOffTrip}</p>}
       {gpsText && <p className={`nav-gps${fixed ? ' on' : ''}`} role="status">{gpsText}</p>}
       {s.type !== 'done' && <p className="nav-keep">{n.keepOpen} {n.privacy}</p>}
     </section>

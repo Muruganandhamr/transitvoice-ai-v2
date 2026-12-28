@@ -3,7 +3,8 @@ import { roundMin } from '../lib/reply.js';
 import { fareText } from '../lib/fares.js';
 import { strings } from '../lib/i18n.jsx';
 import { Badge, Ends, Trip, place } from './Vehicle.jsx';
-import Icon, { ModeIcon3D } from './Icon.jsx';
+import { ModeIcon3D } from './Icon.jsx';
+import AudioToggle, { HearAgain } from './AudioToggle.jsx';
 
 // t: screen strings for the chosen language (lib/i18n.jsx). pn: area names in that language.
 export function ModeTag({ mode, t = strings('en'), iconOnly = false }) {
@@ -42,24 +43,22 @@ const Cost = ({ card, elapsed, t }) => (card.cost || card.tag ? (
 const Sched = ({ t, stale }) => <p className="board-sched">{stale ? t.stale(stale) : t.sched}</p>;
 
 // The board is plain content, so screen readers read the route, time and stop. Tapping anywhere on
-// it still replays the answer (one hand is often holding a bag or a child); the real control for
-// keyboard and screen-reader users is the "Hear again" button. Focus moves here on a new answer.
-const Board = forwardRef(function Board({ className, onReplay, t, children }, ref) {
+// it replays the answer while audio is on (one hand is often holding a bag or a child); keyboard and
+// screen-reader users have the "Hear again" button. Focus moves here on a new answer.
+const Board = forwardRef(function Board({ className, sound, t, children }, ref) {
+  const { on, toggle, replay } = sound;
   return (
-    <section className={className} ref={ref} tabIndex={-1} aria-label={t.answer} onClick={onReplay}>
+    <section className={className} ref={ref} tabIndex={-1} aria-label={t.answer} onClick={on ? replay : undefined}>
+      <AudioToggle on={on} onToggle={toggle} t={t} />
       {children}
-      {onReplay && (
-        <button type="button" className="board-replay" aria-label={t.hearAgain}
-          onClick={e => { e.stopPropagation(); onReplay(); }}>
-          <Icon name="volume" />
-        </button>
-      )}
+      {on && <HearAgain onReplay={replay} t={t} />}
     </section>
   );
 });
 
-const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, stale = 0, t = strings('en'), pn = n => n }, ref) {
+const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, audio = true, onAudio, onReplay, stale = 0, t = strings('en'), pn = n => n }, ref) {
   if (!card) return null;
+  const sound = { on: audio, toggle: onAudio, replay: onReplay };
   const to = pn(card.to);
   // The stop you get off at. When it isn't named after the place you asked for, say which place it is near.
   const off = name => {
@@ -77,14 +76,14 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, sta
   );
 
   if (card.kind === 'none') return (
-    <Board ref={ref} className="board board-none" onReplay={onReplay} t={t}>
+    <Board ref={ref} className="board board-none" sound={sound} t={t}>
       <p className="board-headline">{t.nothingTo(to)}</p>
       <p className="board-sub">{t.nothingTry(to)}</p>
     </Board>
   );
 
   if (card.kind === 'line') return (
-    <Board ref={ref} className={`board board-${card.mode}`} onReplay={onReplay} t={t}>
+    <Board ref={ref} className={`board board-${card.mode}`} sound={sound} t={t}>
       <div className="board-top"><span className="board-kicker">{t.mode[card.mode]}</span><span className="board-dest">{t.stopCount(card.count, card.mode)}</span></div>
       <div className="board-main"><RouteId v={card} t={t} /></div>
       <p className="board-sub"><b>{pn(card.from)}</b> – <b>{pn(card.to)}</b></p>
@@ -94,7 +93,7 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, sta
   );
 
   if (card.kind === 'night') return (
-    <Board ref={ref} className="board board-none" onReplay={onReplay} t={t}>
+    <Board ref={ref} className="board board-none" sound={sound} t={t}>
       <div className="board-top"><span className="board-kicker">{t.notRunning}</span></div>
       {card.first ? (
         <>
@@ -112,7 +111,7 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, sta
   );
 
   if (card.kind === 'last') return (
-    <Board ref={ref} className={`board board-${card.mode}`} onReplay={onReplay} t={t}>
+    <Board ref={ref} className={`board board-${card.mode}`} sound={sound} t={t}>
       <div className="board-top">
         <span className="board-kicker">{t.lastToday(t.mode[card.mode])}</span>
       </div>
@@ -129,7 +128,7 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, sta
   );
 
   if (card.kind === 'fare') return (
-    <Board ref={ref} className={`board board-${card.mode}`} onReplay={onReplay} t={t}>
+    <Board ref={ref} className={`board board-${card.mode}`} sound={sound} t={t}>
       <div className="board-top"><ModeTag mode={card.mode} t={t} /></div>
       <div className="board-main"><span className="board-min">{fareText(card.cost)}<small> {t.fareWord}</small></span></div>
       <Trip from={{ name: card.from, sub: card.km ? t.nearestMetro(card.km) : null }} to={{ name: card.to }} t={t} pn={pn} />
@@ -139,7 +138,7 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, sta
 
   const rides = (card.legs || []).filter(l => l.mode !== 'walk');
   if (card.kind === 'plan') return (
-    <Board ref={ref} className="board" onReplay={onReplay} t={t}>
+    <Board ref={ref} className="board" sound={sound} t={t}>
       {card.note && <p className="board-note">{t.note(card.note)}</p>}
       <div className="board-top">
         <span className="board-kicker">{card.changes ? `${t.yourTrip} · ${t.changes(card.changes)}` : t.yourRide(rides[0].mode)}</span>
@@ -179,7 +178,7 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, sta
   // next | platform
   const next = card.nextAt ? t.nextAt(card.nextAt) : card.next != null ? t.nextIn(Math.max(1, Math.round(left(card.next, elapsed)))) : '';
   return (
-    <Board ref={ref} className={`board board-${card.mode}`} onReplay={onReplay} t={t}>
+    <Board ref={ref} className={`board board-${card.mode}`} sound={sound} t={t}>
       {card.switched && <p className="board-note">{card.faster
         ? t.fasterThan(t.mode[card.mode], t.mode[card.switched] || card.switched, card.faster)
         : card.noStation ? t.noStation(t.mode[card.switched], to) : t.noDirect(t.mode[card.switched] || card.switched)}</p>}

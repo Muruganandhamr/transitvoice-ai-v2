@@ -14,5 +14,5 @@ What testers reported and what changed. How many people tested, who they are and
 | 8 | Not all stops are covered | About 99% of the stops in the data are found by name. Stops missing from the data still are | 3.1 |
 | 9 | Full routes, stops and train details are missing | All stops with times, train numbers, route ends | 3.1 |
 | 10 | 292 minutes to DLF at 11:45 pm | No trips with a long wait between rides; tomorrow's first ride instead. No live traffic | 3.1 |
-| 11 | Provide audio on and off | An Audio on / Audio off button on every screen; off is immediate and remembered | 3.2 |
+| 11 | Provide audio on and off | An Audio on / Audio off switch on the route card and the guided trip card; off is immediate and remembered | 3.2 |
 | 12 | The English and Tamil switch is confusing | English and தமிழ் side by side, the one in use filled in | 3.2 |

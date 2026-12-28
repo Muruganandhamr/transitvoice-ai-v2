@@ -49,7 +49,7 @@ const en = {
     return a ? `Scheduled ${d.slice(-2) === a.slice(-2) ? d.slice(0, -3) : nb(d)} · arrives ${nb(a)}` : `Scheduled ${nb(d)}`;
   },
   gone: 'Likely left', showNext: 'Show the next one', stale: n => `This timetable is ${n} months old, so check at the stop.`,
-  crashed: 'Something went wrong', updated: d => `Timetable updated ${d}. Live tracking: not available.`, answer: 'Answer', hearAgain: 'Hear the answer again',
+  crashed: 'Something went wrong', updated: d => `Timetable updated ${d}. Live tracking: not available.`, answer: 'Answer', hearAgain: 'Hear again',
   toPlace: p => `to ${p}`,
   youCanAsk: 'You can ask',
   helpList: ['“When is the next bus to T. Nagar?”', '“How do I go to Velachery?”', '“Which platform for the train to Tambaram?”', '“Next metro to Airport”', '“When is the last bus to Avadi?”', '“How much is the bus to Guindy?”', '“Which stops does 47A go to?”', '“Koyambedu bus eppo varum?”'],
@@ -134,7 +134,7 @@ const ta = {
   lineName: id => `${LINE_TA[id] || id} வழித்தடம்`, takeB: x => x, changeB: x => <>{x} க்கு மாறவும்</>,
   due: 'வருகிறது', min: 'நிமி', trainTo: x => `${x} ரயில்`, sched: 'அட்டவணை நேரம், நேரடி அல்ல', schedAt: (d, a) => (a ? `${d} → ${a}` : d),
   gone: 'போயிருக்கலாம்', showNext: 'அடுத்ததைக் காட்டு', stale: n => `அட்டவணை ${n} மாதம் பழையது. நிறுத்தத்தில் பாருங்கள்.`,
-  crashed: 'பிழை ஏற்பட்டது', updated: d => `அட்டவணை: ${d}. நேரடி கண்காணிப்பு இல்லை.`, answer: 'பதில்', hearAgain: 'பதிலை மீண்டும் கேளுங்கள்',
+  crashed: 'பிழை ஏற்பட்டது', updated: d => `அட்டவணை: ${d}. நேரடி கண்காணிப்பு இல்லை.`, answer: 'பதில்', hearAgain: 'மீண்டும் கேளுங்கள்',
   toPlace: p => `→ ${p}`,
   youCanAsk: 'நீங்கள் கேட்கலாம்',
   helpList: ['“தி. நகருக்கு அடுத்த பஸ் எப்போ வரும்?”', '“வேளச்சேரிக்கு எப்படி போகணும்?”', '“தாம்பரம் ட்ரெயின் எந்த பிளாட்பார்ம்?”', '“விமான நிலையத்துக்கு அடுத்த மெட்ரோ”', '“ஆவடிக்கு கடைசி பஸ் எப்போ?”', '“கோயம்பேடு பஸ் எப்போ வரும்?”'],

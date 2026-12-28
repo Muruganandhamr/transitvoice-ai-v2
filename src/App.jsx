@@ -321,11 +321,16 @@ function Main({ net }) {
   const micHint = phase === 'listening' ? t.hintStop : phase === 'speaking' ? t.hintInterrupt : micBlocked ? t.hintBlocked : t.hintSpeak;
   const setVoice = v => { stopSpeaking(); if (phase === 'speaking') setPhase('idle'); setPrefs(p => ({ ...p, voice: v })); };
 
-  // Audio off silences the voice and the beeps at once, even in the middle of a sentence. Vibration stays.
-  const toggleAudio = () => {
-    if (!prefs.muted) { stopSpeaking(); if (phase === 'speaking') setPhase('idle'); }
-    setPrefs(p => ({ ...p, muted: !p.muted }));
+  // The switch on the route card. Off silences the voice and the beeps at once, even in the middle of a
+  // sentence, and is remembered for the next answer. On reads the card aloud. Vibration stays either way.
+  const toggleAudio = replay => {
+    const muted = !prefs.muted;
+    prefsRef.current = { ...prefsRef.current, muted };
+    setPrefs(p => ({ ...p, muted }));
+    if (!muted) return replay();
+    stopSpeaking(); if (phase === 'speaking') setPhase('idle');
   };
+  const tripStatus = () => tellTrip({ type: 'status', tapped: true }, trip.j);
   const startOver = () => {
     stopListening(); stopSpeaking();
     dialog.current = initialState(prefs.origin);
@@ -461,9 +466,6 @@ function Main({ net }) {
               <button key={k} lang={k} className={lang === k ? 'on' : ''} aria-pressed={lang === k} onClick={() => lang !== k && setVoice(k)}>{name}</button>
             ))}
           </div>
-          <button className={`audio${prefs.muted ? ' off' : ''}`} role="switch" aria-checked={!prefs.muted} aria-label={t.audio} onClick={toggleAudio}>
-            <Icon name={prefs.muted ? 'volumeOff' : 'volume'} /><span aria-hidden="true">{prefs.muted ? t.audioOff : t.audioOn}</span>
-          </button>
           <button className="icon-btn" onClick={() => setSheet('settings')} aria-label={t.settings}>
             <Icon name="tune" />
           </button>
@@ -502,8 +504,8 @@ function Main({ net }) {
 
         <div className="stage">
           {trip.j && (
-            <JourneyView muted={prefs.muted} net={net} j={trip.j} now={now} gps={trip.gps} lang={lang} pn={pn} notice={notice}
-              onAct={trip.act} onReplan={trip.findWay} onEnd={finishTrip} onReplay={() => tellTrip({ type: 'status', tapped: true }, trip.j)}
+            <JourneyView audio={!prefs.muted} onAudio={() => toggleAudio(tripStatus)} net={net} j={trip.j} now={now} gps={trip.gps} lang={lang} pn={pn} notice={notice}
+              onAct={trip.act} onReplan={trip.findWay} onEnd={finishTrip} onReplay={tripStatus}
               nextTrip={view.understood?.then?.length > 0 && { text: t.nextStop(pn(view.understood.to), pn(view.understood.then[0])), on: () => { endTrip(); handle('next stop', 1, 'action'); } }} />
           )}
           {/* With no voice to hear, a screen reader still gets each alert once. */}
@@ -571,7 +573,7 @@ function Main({ net }) {
                 </div>
               )}
 
-              <RouteBoard ref={answerRef} card={card} elapsed={elapsed} onReplay={again} stale={stale} t={t} pn={pn} />
+              <RouteBoard ref={answerRef} card={card} elapsed={elapsed} audio={!prefs.muted} onAudio={() => toggleAudio(again)} onReplay={again} stale={stale} t={t} pn={pn} />
               {rideGone && <button className="wide-btn primary" onClick={() => handle('the next one', 1, 'action')}>{t.showNext}</button>}
 
               {card && view.understood?.then?.length > 0 && (
