@@ -110,6 +110,16 @@ const RouteBoard = forwardRef(function RouteBoard({ card, elapsed, onReplay, sta
     </Board>
   );
 
+  if (card.kind === 'fare') return (
+    <Board ref={ref} className={`board board-${card.mode}`} onReplay={onReplay} t={t}>
+      <div className="board-top"><ModeTag mode={card.mode} t={t} />{dest}</div>
+      <div className="board-main"><span className="board-min">₹{card.fare}<small> {t.fareWord}</small></span></div>
+      <p className="board-sub clip" title={card.from}>{t.fareFrom(pn(card.from))}</p>
+      <p className="board-sub dim">{t.nearestMetro(card.km)}</p>
+      <p className="board-sched">{t.fareNote}</p>
+    </Board>
+  );
+
   if (card.kind === 'plan') return (
     <Board ref={ref} className="board" onReplay={onReplay} t={t}>
       {card.note && <p className="board-note">{t.note(card.note)}</p>}

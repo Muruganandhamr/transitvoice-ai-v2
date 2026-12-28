@@ -28,6 +28,14 @@ npm run eval:ta  # 35 questions in Tamil script
 Demo link with a fixed morning time, a set stop, fast reminders and the AI panel:
 `http://localhost:3000/?time=08:30&day=wed&near=adyar-depot&demo=1&present=1`
 
+## Fixed in v3.0.1
+
+- **Metro fares away from the metro.** "Metro ticket price to Airport" asked in Adyar offered a bus and no fare. It now gives the
+  fare from the nearest metro station and names that station.
+- **"Pakkam" as "near".** "Amma hospital poganum, Egmore pakkam" was read as the village Pakkam. After another place it now means
+  "near"; "bus to Pakkam" still goes to the village. "The hospital near Egmore" is also read as where you are going.
+- The Tamil question set now checks that a fare question gets a fare, not only the right place.
+
 ## What's new in v3.0: guided trips
 
 Tap **Start trip** under an answer, or say **"start"** / **"polaam"**. The app then guides you one step at a time: walk to the

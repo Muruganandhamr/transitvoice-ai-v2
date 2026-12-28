@@ -60,6 +60,7 @@ function decisionOf(reply) {
   if (k === 'next') return c.switched ? `No direct ${c.switched}, so it offered the fastest other ride and said so.`
     : `Picked the earliest arrival of ${1 + (c.options?.length || 0)} direct routes.`;
   if (k === 'plan') return c.changes ? `No good direct ride, so it planned a trip with ${c.changes} change${c.changes > 1 ? 's' : ''}.` : 'Planned a direct trip.';
+  if (k === 'fare') return 'No direct metro from here, so it priced the ride from the nearest metro station.';
   if (k === 'platform') return 'Found the nearest station with a train there, and its platform.';
   if (k === 'last') return c.gone ? 'The last direct ride has left, so it said when.' : 'Found the last direct ride today.';
   if (k === 'night') return 'Nothing runs now, so it said when the first one comes.';

@@ -190,6 +190,25 @@ export function findPlaces(text, index, { threshold = 0.8, mode = null, tamil = 
   return { tokens, matches: found.sort((a, b) => a.start - b.start) };
 }
 
+// Tamil says "near" after the place: "Egmore pakkam" is "near Egmore". But Pakkam is also a real
+// village, so the word only means "near" straight after another place. "Bus to Pakkam", "Pakkam
+// poganum" and "Egmore to Pakkam" still mean the village. In Tamil script it arrives as "near".
+const NEAR_AFTER = new Set(['pakkam', 'pakam', 'pakkathula', 'pakkathla', 'pakkathil', 'pakkatula', 'pakathula']);
+function dropNearAfter(text, index, opts) {
+  const { tokens, matches } = findPlaces(text, index, opts);
+  const near = i => NEAR_AFTER.has(tokens[i]) || (opts.tamil && tokens[i] === 'near');
+  const drop = new Set(matches.filter(m => near(m.end) && !matches.some(x => x !== m && x.start <= m.end && x.end > m.end + 1)).map(m => m.end));
+  // "Manali pakkam" half-sounds like Manapakkam. If the words before it are exactly a place, that wins.
+  for (const m of matches) {
+    if (m.score === 1 || m.end - m.start < 2 || !near(m.end - 1)) continue;
+    const own = findPlaces(tokens.slice(m.start, m.end - 1).join(' '), index, opts).matches;
+    if (own.length === 1 && own[0].score === 1 && own[0].end === m.end - 1 - m.start && !own[0].start) drop.add(m.end - 1);
+  }
+  return drop.size ? tokens.filter((_, i) => !drop.has(i)).join(' ') : text;
+}
+// "The hospital near Egmore": near describes where they are going, not where they are.
+const LANDMARK = /^(hospital|temple|church|mosque|school|college|market|office|clinic|hotel|theatre|mall|park|shop|bank|kovil|house)$/;
+
 const ORIGIN_BEFORE = new Set(['from', 'at', 'in', 'near']);
 const DEST_BEFORE = new Set(['to', 'for', 'towards', 'till', 'until']);
 const DEST_AFTER = new Set(['poga', 'pogum', 'poganum', 'kku', 'ku']);
@@ -327,7 +346,7 @@ export function parseUtterance(text, index, now = null, { tamil = false } = {}) 
   let t = norm(text);
   const route = index.routeLabels ? findRoute(t, index.routeLabels) : null;
   const mode0 = detectMode(t);
-  const placeText = route ? t.replace(new RegExp(`\\b${route.raw}\\b`), ' ').replace(/\s+/g, ' ') : t;
+  const placeText = dropNearAfter(route ? t.replace(new RegExp(`\\b${route.raw}\\b`), ' ').replace(/\s+/g, ' ') : t, index, { mode: mode0, tamil });
   const { tokens, matches } = findPlaces(placeText, index, { mode: mode0, tamil });
   let intent = detectIntent(t);
   if (route && (intent === 'next' || intent === 'plan')) intent = 'route';
@@ -343,7 +362,7 @@ export function parseUtterance(text, index, now = null, { tamil = false } = {}) 
   out.offTopic = intent === 'next' && !matches.length && !route && !badRoute && (OFF_TOPIC.test(t) || (!TRAVEL.test(t) && free.length > 4));
   for (const m of matches) {
     const before = tokens[m.start - 1], before2 = tokens[m.start - 2], after = tokens[m.end];
-    const slot = ORIGIN_BEFORE.has(before) || ORIGIN_BEFORE.has(before2) && !DEST_BEFORE.has(before) || ORIGIN_AFTER.has(after) ? 'origin'
+    const slot = before === 'near' && LANDMARK.test(before2 || '') ? 'destination' : ORIGIN_BEFORE.has(before) || ORIGIN_BEFORE.has(before2) && !DEST_BEFORE.has(before) || ORIGIN_AFTER.has(after) ? 'origin'
       : DEST_BEFORE.has(before) || DEST_BEFORE.has(before2) || DEST_AFTER.has(after) ? 'destination' : null;
     // "Koyambedu to DLF": the place before a lone "to" is where the trip starts.
     if (slot === 'destination' && out.destination && tokens.slice(out.destination.end, m.start).join(' ') === 'to' && !out.origin) out.origin = out.destination;

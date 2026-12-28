@@ -291,7 +291,7 @@ export const R = {
   },
 
   // Fares: the metro fare table is in the data; bus fares are not, so say so rather than guess.
-  fare(net, best, B, now) {
+  fare(net, best, B, now, asked = null) {
     const p = best.p;
     if (p.mode === 'metro') {
       const f = metroFare(net, best.from, best.to);
@@ -302,8 +302,19 @@ export const R = {
     }
     const next = R.next(net, best, [], { kind: 'area' }, B, now, null);
     return {
-      speech: `I don't have ${MODE_WORD[p.mode]} fares yet; please ask the conductor or at the counter. ${next.speech.split(/(?<=minutes?\.)\s/)[0]}`,
-      ta: `${taMode(p.mode)} கட்டணம் என்னிடம் இல்லை. ${next.ta}`, card: next.card
+      speech: `${asked === 'metro' ? "I don't have a metro fare for that trip." : `I don't have ${MODE_WORD[p.mode]} fares yet; please ask the conductor or at the counter.`} ${next.speech.split(/(?<=minutes?\.)\s/)[0]}`,
+      ta: `${taMode(asked || p.mode)} கட்டணம் என்னிடம் இல்லை. ${next.ta}`, card: next.card
+    };
+  },
+
+  // Metro fare from the nearest station, for a place that has no direct metro of its own.
+  fareNear(net, { from, to, fare, distKm }, B) {
+    const dest = stopLabel(net, to).replace(/ Metro$/, ''), at = stopLabel(net, from).replace(/ Metro$/, '');
+    const away = distKm < 0.95 ? '' : `, about ${Math.round(distKm)} km away`;
+    return {
+      speech: `The metro to ${dest} costs about ₹${fare}. That is from ${at}, the nearest metro station${away}.`,
+      ta: `${at} மெட்ரோ நிலையத்திலிருந்து ${taPlace(B)} மெட்ரோ கட்டணம் சுமார் ₹${fare}.`,
+      card: { kind: 'fare', mode: 'metro', fare, to: stopFull(net, to), from: stopFull(net, from), km: Math.max(1, Math.round(distKm)) }
     };
   },
 

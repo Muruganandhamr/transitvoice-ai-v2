@@ -4,7 +4,7 @@
 // ctx = { net, index, nowMin, weekday }: the loaded network, its place index, the time now
 // (minutes since midnight) and the day (0 = Monday).
 import { detectMode, detectWhen, parseUtterance, findPlaces, isYes, isNo, norm, parseStopsAway, slotValue, sim } from './parser.js';
-import { resolve, directOptions, planTrip, lastDeparture, platformFor, stopsAwayTime, nearestArea, km, routeAt, routeExists, nearestOnRoute, withModeStops, isEstimated, refName } from './network.js';
+import { resolve, directOptions, planTrip, lastDeparture, platformFor, stopsAwayTime, nearestArea, km, routeAt, routeExists, nearestOnRoute, withModeStops, metroFareNear, isEstimated, refName } from './network.js';
 import { R, POPULAR } from './reply.js';
 import { hasTamil, fromTamil } from './tamil.js';
 
@@ -390,7 +390,13 @@ function runQuery(state, ctx) {
   if (intent === 'fare') {
     const all = directOptions(net, A, B, T, weekday, { avoid, horizon: 180 });
     const pick = (mode && all.find(o => o.p.mode === mode)) || all.find(o => o.p.mode === 'metro') || all[0];
-    if (pick) return remember(pick, R.fare(net, pick, B, now));
+    // They asked what the metro costs. With no direct metro from here, price it from the nearest
+    // station; don't switch to a bus and lose the question.
+    if (mode === 'metro' && pick?.p.mode !== 'metro') {
+      const near = metroFareNear(net, A, B);
+      if (near) return ok({ ...state, last: null, trip: null }, R.fareNear(net, near, B));
+    }
+    if (pick) return remember(pick, R.fare(net, pick, B, now, mode));
     return viaPlan();
   }
 

@@ -53,7 +53,9 @@ for (const [o, q, want] of TA) {
   const said = `${r.speech} ${card?.to ?? ''} ${card?.id ?? ''}`;
   const good = card && ['next', 'plan', 'platform', 'last', 'night', 'fare'].includes(card.kind) && said.toLowerCase().includes(want.toLowerCase().replace('marina', 'marina'));
   const asked = !card && (r.choices || r.confirm || /did you mean/i.test(r.speech));
-  if (good) ok++; else fails.push(q);
-  console.log((good ? 'OK ' : asked ? '?? ' : '-- ') + q.padEnd(36) + ' | ' + fromTamil(q).padEnd(36) + ' | ' + r.speech.slice(0, 90));
+  // A fare question needs a fare, not just the right place.
+  const right = good && (!/கட்டணம்/.test(q) || card.fare > 0);
+  if (right) ok++; else fails.push(q);
+  console.log((right ? 'OK ' : asked ? '?? ' : '-- ') + q.padEnd(36) + ' | ' + fromTamil(q).padEnd(36) + ' | ' + r.speech.slice(0, 90));
 }
-console.log(`\nTamil: answered ${ok}/${TA.length} with the right place`);
+console.log(`\nTamil: answered ${ok}/${TA.length} with the right place, and a fare where one was asked`);
