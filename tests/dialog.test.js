@@ -239,6 +239,27 @@ test('fares: metro from the fare table, bus says honestly it has none', () => {
   assert.match(say(initialState('p:adyar'), 'how much is the bus fare to Guindy').reply.speech, /don't have bus fares/);
 });
 
+test('metro fare asked away from the metro: priced from the nearest station, never swapped for a bus', () => {
+  const r = say(initialState('p:adyar'), 'Metro ticket price to Airport').reply;
+  assert.equal(r.card.kind, 'fare');
+  assert.ok(r.card.fare > 0);
+  assert.match(r.speech, /costs about ₹\d+\. That is from .+, the nearest metro station/);
+  assert.doesNotMatch(r.speech, /bus/i);
+  // No metro there at all: say the metro fare is missing, not the bus fare.
+  assert.match(say(initialState('p:adyar'), 'metro fare to Tambaram').reply.speech, /don't have a metro fare for that trip/);
+});
+
+test('"pakkam" after a place means near; on its own it is the village', () => {
+  const trip = q => { const s = say(initialState('p:adyar'), q).state.slots; return [s.origin, s.destination]; };
+  for (const q of ['Amma hospital poganum, Egmore pakkam', 'Egmore pakkam poganum', 'hospital near Egmore', 'next bus to Egmore pakkam'])
+    assert.deepEqual(trip(q), ['p:adyar', 'p:egmore'], q);
+  assert.deepEqual(trip('Egmore pakkathula irundhu Guindy poganum'), ['p:egmore', 'p:guindy']);
+  assert.deepEqual(trip('next bus to Manali pakkam'), ['p:adyar', 'p:manali']);
+  for (const q of ['next bus to Pakkam', 'Pakkam poganum']) assert.deepEqual(trip(q), ['p:adyar', 's:pakkam'], q);
+  assert.deepEqual(trip('Egmore to Pakkam'), ['p:egmore', 's:pakkam']);
+  assert.equal(trip('next bus to Nungambakkam')[1], 'p:nungambakkam');
+});
+
 test('long plans: only the first step is spoken, the rest is on screen', () => {
   const r = say(initialState('p:velachery'), 'how do I go to Perambur');
   if (r.reply.card.kind === 'plan' && r.reply.card.changes >= 2) assert.match(r.reply.speech, /more steps, shown on screen/);

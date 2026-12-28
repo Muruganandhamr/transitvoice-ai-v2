@@ -368,6 +368,23 @@ export function stopsAwayTime(p, i, dep, stopsAway) {
 }
 
 export const metroFare = (net, a, b) => net.fares[`${a}-${b}`] ?? null;
+
+// "Metro ticket price to Airport" asked somewhere with no metro station, or where the trip needs a
+// change of line: price it from the nearest station. Returns null when the metro doesn't go there.
+export function metroFareNear(net, A, B) {
+  const metro = net.stops.filter(s => s.mode === 'metro');
+  const byKm = pt => metro.map(s => ({ s, km: km(s, pt) })).sort((x, y) => x.km - y.km);
+  const own = new Set(B.stops.map(x => x.g));
+  const near = byKm(B);
+  const to = near.find(x => own.has(x.s.i)) || (near[0]?.km <= 2 ? near[0] : null);
+  if (!to) return null;
+  const from = byKm(A).filter(x => x.s.i !== to.s.i && metroFare(net, x.s.i, to.s.i));
+  if (!from.length || from[0].km > 15) return null;
+  // Two stations about as far away: the cheaper ride is the one people would take.
+  const pick = from.filter(x => x.km <= from[0].km + 0.5)
+    .sort((x, y) => metroFare(net, x.s.i, to.s.i) - metroFare(net, y.s.i, to.s.i) || x.km - y.km)[0];
+  return { from: pick.s.i, to: to.s.i, fare: metroFare(net, pick.s.i, to.s.i), distKm: pick.km };
+}
 export const headsign = (net, p, full = false) => stopLabel(net, p.s[p.s.length - 1], full);
 
 export function clock(abs) {

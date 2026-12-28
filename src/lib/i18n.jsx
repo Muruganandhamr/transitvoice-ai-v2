@@ -68,6 +68,7 @@ const en = {
   arrivesLater: n => `gets there ${n} min later`, platformMissing: 'Platform not listed, check the board',
   atStation: s => `At ${s}`, goingTowards: s => `Going towards ${s}`,
   nextAt: t => `Next one at ${t}`, nextIn: m => `Next one in ${m} min`, aboutFare: f => `About ₹${f}`,
+  fareWord: 'one way', fareFrom: s => <>From <b>{s}</b></>, nearestMetro: k => `Your nearest metro station, about ${k} km away`, fareNote: 'From the CMRL fare table. It may have changed.',
   note: n => n,
   // Sheets
   iSpeak: 'Language', textSize: 'Text size', large: 'Large', xl: 'Extra large', speed: 'Speaking speed', normal: 'Normal', slow: 'Slow',
@@ -146,6 +147,7 @@ const ta = {
   arrivesLater: n => `${n} நிமி தாமதமாகச் சேரும்`, platformMissing: 'நடைமேடை தெரியவில்லை, பலகையைப் பாருங்கள்',
   atStation: s => s, goingTowards: s => `→ ${s}`,
   nextAt: t => `அடுத்தது ${t}`, nextIn: m => `அடுத்தது ${m} நிமி`, aboutFare: f => `₹${f}`,
+  fareWord: 'சுமார்', fareFrom: s => <>இங்கிருந்து: <b>{s}</b></>, nearestMetro: k => `அருகிலுள்ள மெட்ரோ நிலையம், சுமார் ${k} கிமீ`, fareNote: 'CMRL கட்டணப் பட்டியல். மாறியிருக்கலாம்.',
   note: n => n.split(' · ').map(x => NOTE_TA[x] || x.replace(/^Estimated (\w+ )?times$/, 'மதிப்பீட்டு நேரங்கள்')).join(' · '),
   iSpeak: 'மொழி', textSize: 'எழுத்து', large: 'பெரிது', xl: 'மிகப்பெரிது', speed: 'வேகம்', normal: 'சாதாரணம்', slow: 'மெதுவாக',
   showHow: 'விளக்கம் காட்டு', off: 'வேண்டாம்', on: 'ஆம்',
