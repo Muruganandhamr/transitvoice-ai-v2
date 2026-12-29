@@ -20,13 +20,19 @@ Without Docker:
 ```bash
 npm install
 npm run dev      # http://localhost:3000
-npm test         # 112 tests on the real Chennai network
+npm test         # 114 tests on the real Chennai network
 npm run eval     # 65 off-script questions; prints how many it answers
 npm run eval:ta  # 35 questions in Tamil script
 ```
 
 Demo link with a fixed morning time, a set stop, fast reminders and the AI panel:
 `http://localhost:3000/?time=08:30&day=wed&near=adyar-depot&demo=1&present=1`
+
+## Fixed in v3.2.1
+
+- **The right stop for an area.** "Anna Nagar" ended at V.O.C Nagar, the first stop inside the area's edge, 1.5 km from the middle, when the
+  same bus went closer 2 minutes later. In 858 test trips, 374 (44%) ended early like this; now 17 do, mostly at stops named after the place.
+- **"Cheapest is bus 47"** was said even when the answer cost the same. It is now said only when another way costs less.
 
 ## What's new in v3.2
 

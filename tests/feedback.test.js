@@ -155,3 +155,32 @@ test('every metro pair names one real line: Blue, Green or Yellow, never "Greenâ
   assert.equal(line('s:guindy-metro', 'metro to Airport').stay, false);
   assert.equal(line('p:adyar', 'show all stations on the green line').count, 17);
 });
+
+test('an area trip ends near its middle, not at the first stop inside its edge', () => {
+  const card = q => ask('p:adyar', q, ctx(8, 30, 2)).reply.card;
+  const t = card('next bus to T Nagar'), a = card('next bus to Anna Nagar');
+  // The same bus is right for both: 47A passes T. Nagar, then goes on to Anna Nagar. The stop and the time differ.
+  assert.deepEqual([t.id, a.id], ['47A', '47A']);
+  assert.notEqual(t.off, a.off);
+  assert.notEqual(t.arriveAt, a.arriveAt);
+  assert.match(t.off, /^T\. Nagar Bus Stand/);
+  assert.notEqual(a.off, 'V.O.C Nagar');
+  let trips = 0, early = 0;
+  for (const b of net.places.filter(p => p.kind === 'area' && p.ref !== 'p:guindy')) {
+    const c = ask('p:guindy', `how do I go to ${b.name}`).reply.card;
+    if (!c?.rides) continue;
+    trips++;
+    const x = c.rides.at(-1), p = net.patterns[x.pi], d = k => km(net.stops[p.s[k]], b);
+    for (let k = x.j + 1; k < p.s.length && p.o[k] - p.o[x.j] <= 8; k++) if (d(x.j) - d(k) > 0.7) { early++; break; }
+  }
+  assert.ok(trips > 100 && early / trips < 0.04, `${early} of ${trips} end early`);
+});
+
+test('"Cheapest is bus 47" is never said when the answer already costs the same', () => {
+  for (const b of ['Anna Nagar', 'Egmore', 'Velachery', 'Avadi', 'Porur', 'Broadway', 'Koyambedu', 'Mylapore']) for (const from of ['p:adyar', 'p:guindy', 'p:tambaram']) {
+    const { card, speech } = ask(from, `next bus to ${b}`).reply;
+    const all = [card, ...(card?.options || [])];
+    assert.ok(all.filter(x => x?.tag === 'cheapest').length <= 1, `${from} ${b}`);
+    if (/Cheapest is/.test(speech)) assert.ok(Math.min(...card.options.map(o => o.cost?.min ?? 999)) < card.cost.min, `${from} ${b}: ${speech}`);
+  }
+});

@@ -170,6 +170,25 @@ export function rideOn(p, i, j) {
   return { ...p, label: tail ? 'Blue' : 'Green', crosses: !tail && i < p.alandur && j > p.alandur };
 }
 
+// Which stop to get off at for an area. An area is a circle of stops, and the first one a bus reaches is
+// its edge: "Anna Nagar" meant V.O.C Nagar, 1.5 km short, when the same bus went closer 2 minutes later.
+// Weighs a few more minutes on board against the walk to the middle. A stop named after the place
+// ("T. Nagar Bus Stand", "Avadi Mosque") counts as nearer than it measures.
+const STAY_ON_MAX = 10, WALK_PER_KM = 17;
+export function bestStop(net, p, j, to) {
+  if (to.kind !== 'area' || to.lat == null) return j;
+  const plain = x => x.toLowerCase().replace(/[^a-z]/g, '');
+  const names = [to.name, ...(net.placeById.get(to.ref?.slice(2))?.aliases || [])].map(plain).filter(x => x.length > 4);
+  const cost = k => {
+    const s = net.stops[p.s[k]], d = km(s, to), named = names.some(n => plain(s.name).includes(n) || plain(s.full || '').includes(n));
+    return p.o[k] - p.o[j] + WALK_PER_KM * (named ? d / 2 : d);
+  };
+  const inside = new Set(to.stops.map(x => x.g));
+  let best = j;
+  for (let k = j + 1; k < p.s.length && p.o[k] - p.o[j] <= STAY_ON_MAX; k++) if (inside.has(p.s[k]) && cost(k) < cost(best)) best = k;
+  return best;
+}
+
 // Every direct ride from any origin stop to any destination stop. One per route label, best first.
 export function directOptions(net, from, to, T, weekday, { mode = null, horizon = 240, avoid = null } = {}) {
   const dest = new Map(to.stops.map(x => [x.g, x.walk]));
@@ -182,6 +201,7 @@ export function directOptions(net, from, to, T, weekday, { mode = null, horizon 
       let j = -1;
       for (let x = i + 1; x < p.s.length; x++) if (dest.has(p.s[x]) && p.s[x] !== o.g) { j = x; break; }
       if (j < 0) continue;
+      j = bestStop(net, p, j, to);
       const seen = rideOn(p, i, j);
       if (avoid?.includes(`${p.mode}:${seen.label}`)) continue; // "any other way?"
       const dep = earliestDep(net, p, i, T + o.walk, weekday);
@@ -350,9 +370,20 @@ export function planTrip(net, from, to, T, weekday, { maxRides = 3, horizon = 30
       dep: lab.start + p.o[lab.b], arr: lab.start + p.o[lab.a] });
     g = p.s[lab.b]; k--;
   }
+  // Stay on the last ride to the best stop for the area (see bestStop).
+  const last = legs[legs.length - 1];
+  let arr = pick.arr;
+  if (last.mode !== 'walk') {
+    const p = net.patterns[last.pi], j = bestStop(net, p, last.j, to);
+    if (j !== last.j) {
+      const seen = rideOn(p, last.i, j);
+      arr += p.o[j] - p.o[last.j];
+      Object.assign(last, { p: seen, label: seen.label, j, to: p.s[j], arr: last.dep + p.o[j] - p.o[last.i] });
+    }
+  }
   const startLab = rounds[0].label.get(g);
   const rides = legs.filter(l => l.mode !== 'walk');
-  return { legs, rides: rides.length, dep: rides[0].dep, arr: pick.arr, walkStart: startLab?.walk ?? 0, from: g };
+  return { legs, rides: rides.length, dep: rides[0].dep, arr, walkStart: startLab?.walk ?? 0, from: g };
 }
 
 // For "which platform": the nearest station from which a train reaches the destination.
