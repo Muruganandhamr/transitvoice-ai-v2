@@ -490,7 +490,8 @@ function present(state, ctx, { main, ways, out, now, when }) {
   const all = [main, ...ways].map(w => ({ w, cost: costOf(net, w) }));
   const quick = Math.min(...all.map(x => x.w.arr)), low = Math.min(...all.map(x => x.cost?.min ?? Infinity));
   const quickest = all.find(x => x.w.arr === quick);
-  const tag = x => (all.length < 2 ? null : x === quickest ? 'fastest' : x.cost?.min === low && low < (quickest.cost?.min ?? Infinity) ? 'cheapest' : null);
+  const cheapest = all.find(x => x.cost?.min === low); // the first one only: when fares tie, the answer already given wins
+  const tag = x => (all.length < 2 ? null : x === quickest ? 'fastest' : x === cheapest && low < (quickest.cost?.min ?? Infinity) ? 'cheapest' : null);
   // Asked about later ("tomorrow at 7"): the trip itself, not the hours until then.
   const total = w => Math.round(when ? w.arr - w.dep : w.arr - now);
   const rides = w => ridesOf(w).map(l => ({ pi: l.pi, i: l.i, j: l.j, dep: l.dep }));
